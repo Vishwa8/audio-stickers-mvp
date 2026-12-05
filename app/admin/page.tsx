@@ -693,15 +693,27 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={handleOpenInstagramAuthWindow}
-                    disabled={isConnectingInsta}
-                    className="px-3.5 py-1.5 bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 shadow-md shadow-pink-900/20 active:scale-95 transition"
+                    disabled={isConnectingInsta || instaConnected}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-md transition ${
+                      instaConnected
+                        ? "bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 cursor-not-allowed opacity-90 shadow-none"
+                        : "bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 text-white shadow-pink-900/20 active:scale-95"
+                    }`}
                   >
                     {isConnectingInsta ? (
                       <Loader2 size={12} className="animate-spin" />
+                    ) : instaConnected ? (
+                      <Check size={12} className="text-emerald-400" />
                     ) : (
                       <ExternalLink size={12} />
                     )}
-                    <span>{isConnectingInsta ? "Connecting..." : "Connect"}</span>
+                    <span>
+                      {isConnectingInsta
+                        ? "Connecting..."
+                        : instaConnected
+                        ? "Connected"
+                        : "Connect"}
+                    </span>
                   </button>
                 </div>
 
