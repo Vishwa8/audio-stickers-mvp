@@ -1,0 +1,17 @@
+{
+  "name": "Tamil Sound Stickers",
+  "short_name": "SoundStickers",
+  "description": "WhatsApp Animated Audio Stickers with Tamil punchlines",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/stickers/goundamani_status.webp",
+      "sizes": "512x512",
+      "type": "image/webp"
+    }
+  ]
+}
