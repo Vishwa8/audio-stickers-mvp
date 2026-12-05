@@ -77,6 +77,7 @@ export default function AdminPage() {
   const [playerAspect, setPlayerAspect] = useState<"landscape" | "portrait">("landscape");
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [isVideoBuffering, setIsVideoBuffering] = useState(false);
   const [youtubeAudioUrl, setYoutubeAudioUrl] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -326,12 +327,12 @@ export default function AdminPage() {
   const handleTestSegment = () => {
     if (!videoRef.current) return;
     videoRef.current.currentTime = startTime;
-    videoRef.current.play();
     if (audioRef.current) {
       audioRef.current.currentTime = startTime;
-      audioRef.current.play().catch(() => {});
+      audioRef.current.pause();
     }
     setIsPlayingSegment(true);
+    videoRef.current.play().catch(() => {});
 
     const checkTime = () => {
       if (!videoRef.current) return;
@@ -493,6 +494,7 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(data.error || "Failed to inspect YouTube video");
 
       if (data.streamUrl) {
+        setIsVideoBuffering(true);
         setPreviewSrc(data.streamUrl);
       }
       if (data.audioUrl) {
@@ -911,25 +913,49 @@ export default function AdminPage() {
                     ref={videoRef}
                     src={previewSrc}
                     onLoadedMetadata={handleLoadedMetadata}
-                    onTimeUpdate={() => {
-                      if (videoRef.current) setCurrentVideoTime(videoRef.current.currentTime);
-                      if (audioRef.current && videoRef.current) {
-                        if (Math.abs(audioRef.current.currentTime - videoRef.current.currentTime) > 0.3) {
-                          audioRef.current.currentTime = videoRef.current.currentTime;
-                        }
-                      }
+                    onWaiting={() => {
+                      setIsVideoBuffering(true);
+                      if (audioRef.current) audioRef.current.pause();
                     }}
-                    onPlay={() => {
+                    onCanPlay={() => {
+                      setIsVideoBuffering(false);
+                    }}
+                    onPlaying={() => {
+                      setIsVideoBuffering(false);
                       setIsVideoPlaying(true);
-                      if (audioRef.current) audioRef.current.play().catch(() => {});
+                      if (audioRef.current && videoRef.current && !videoRef.current.paused) {
+                        audioRef.current.currentTime = videoRef.current.currentTime;
+                        audioRef.current.play().catch(() => {});
+                      }
                     }}
                     onPause={() => {
                       setIsVideoPlaying(false);
                       if (audioRef.current) audioRef.current.pause();
                     }}
                     onSeeking={() => {
+                      setIsVideoBuffering(true);
                       if (audioRef.current && videoRef.current) {
                         audioRef.current.currentTime = videoRef.current.currentTime;
+                        audioRef.current.pause();
+                      }
+                    }}
+                    onSeeked={() => {
+                      setIsVideoBuffering(false);
+                      if (audioRef.current && videoRef.current) {
+                        audioRef.current.currentTime = videoRef.current.currentTime;
+                        if (!videoRef.current.paused) {
+                          audioRef.current.play().catch(() => {});
+                        }
+                      }
+                    }}
+                    onTimeUpdate={() => {
+                      if (videoRef.current) {
+                        setCurrentVideoTime(videoRef.current.currentTime);
+                        if (audioRef.current) {
+                          if (Math.abs(audioRef.current.currentTime - videoRef.current.currentTime) > 0.08) {
+                            audioRef.current.currentTime = videoRef.current.currentTime;
+                          }
+                        }
                       }
                     }}
                     className="w-full h-full object-contain pointer-events-none"
@@ -942,7 +968,31 @@ export default function AdminPage() {
                       src={youtubeAudioUrl}
                       preload="auto"
                       muted={isMuted}
+                      onWaiting={() => {
+                        setIsVideoBuffering(true);
+                        if (videoRef.current && !videoRef.current.paused) {
+                          videoRef.current.pause();
+                        }
+                      }}
+                      onCanPlay={() => {
+                        if (videoRef.current && !videoRef.current.paused) {
+                          setIsVideoBuffering(false);
+                        }
+                      }}
                     />
+                  )}
+
+                  {/* YouTube Buffering & Loading Spinner Overlay */}
+                  {(isVideoBuffering || isLoadingYoutube) && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-[2px] z-30 pointer-events-none transition-all duration-200">
+                      <div className="relative w-12 h-12 flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-full border-[3px] border-white/20 border-t-red-600 animate-spin" />
+                      </div>
+                      <span className="text-[11px] font-medium text-white/95 mt-3 px-3 py-1 rounded-full bg-black/80 border border-white/10 shadow-lg tracking-wide flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                        {isLoadingYoutube ? "Inspecting stream..." : "Buffering stream..."}
+                      </span>
+                    </div>
                   )}
 
                   {/* Dark backdrop overlay outside crop */}
@@ -956,8 +1006,7 @@ export default function AdminPage() {
                         onClick={() => {
                           if (!videoRef.current) return;
                           if (videoRef.current.paused) {
-                            videoRef.current.play();
-                            audioRef.current?.play().catch(() => {});
+                            videoRef.current.play().catch(() => {});
                           } else {
                             videoRef.current.pause();
                             audioRef.current?.pause();
