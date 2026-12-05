@@ -37,11 +37,16 @@ export default function AdminPage() {
   const [file, setFile] = useState<File | null>(null);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
-  // Time Trimmer
+  // Time Trimmer & Crop Box
   const [startTime, setStartTime] = useState(0);
   const [duration, setDuration] = useState(3.0);
   const [videoDuration, setVideoDuration] = useState(10);
   const [isPlayingSegment, setIsPlayingSegment] = useState(false);
+
+  // Interactive 1:1 Crop Box state (percentage: 0 - 100)
+  const [crop, setCrop] = useState({ x: 25, y: 0, size: 70 });
+  const [isDraggingCrop, setIsDraggingCrop] = useState(false);
+  const cropContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Metadata
   const [title, setTitle] = useState("");
@@ -172,6 +177,7 @@ export default function AdminPage() {
       formData.append("isPublic", String(isPublic));
       formData.append("startTime", String(startTime));
       formData.append("duration", String(duration));
+      formData.append("crop", JSON.stringify(crop));
 
       if (sourceMode === "upload" && file) {
         formData.append("file", file);
@@ -338,16 +344,94 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* Video Player & Time Trimmer for Local Uploads */}
+            {/* Video Player & Interactive 1:1 Crop Box for Local Uploads */}
             {sourceMode === "upload" && previewSrc && (
               <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
-                <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-black flex items-center justify-center">
+                <div
+                  ref={cropContainerRef}
+                  className="relative aspect-video w-full rounded-lg overflow-hidden bg-black flex items-center justify-center select-none"
+                >
                   <video
                     ref={videoRef}
                     src={previewSrc}
                     onLoadedMetadata={handleLoadedMetadata}
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-contain pointer-events-none"
                   />
+
+                  {/* Dark backdrop overlay outside crop */}
+                  <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+
+                  {/* 1:1 Square Crop Box Overlay */}
+                  <div
+                    style={{
+                      left: `${crop.x}%`,
+                      top: `${crop.y}%`,
+                      width: `${crop.size}%`,
+                      aspectRatio: "1 / 1",
+                    }}
+                    onMouseDown={() => setIsDraggingCrop(true)}
+                    className="absolute border-2 border-emerald-400 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.3)] rounded-lg cursor-move flex items-center justify-center transition-shadow group/crop"
+                  >
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/75 text-emerald-300 border border-emerald-500/40 pointer-events-none">
+                      512×512 Crop
+                    </span>
+                    {/* Crop guide crosshairs */}
+                    <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+                      <div className="border-r border-b border-emerald-400/20" />
+                      <div className="border-r border-b border-emerald-400/20" />
+                      <div className="border-b border-emerald-400/20" />
+                      <div className="border-r border-b border-emerald-400/20" />
+                      <div className="border-r border-b border-emerald-400/20" />
+                      <div className="border-b border-emerald-400/20" />
+                      <div className="border-r border-emerald-400/20" />
+                      <div className="border-r border-emerald-400/20" />
+                      <div />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Crop Box Position & Size Sliders */}
+                <div className="grid grid-cols-3 gap-2 bg-zinc-900/50 p-2.5 rounded-lg border border-zinc-800 text-[11px]">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-zinc-400">Crop X ({crop.x}%):</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max={100 - crop.size}
+                      value={crop.x}
+                      onChange={(e) => setCrop({ ...crop, x: parseInt(e.target.value) })}
+                      className="accent-emerald-500 h-1 bg-zinc-800 rounded"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-zinc-400">Crop Y ({crop.y}%):</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max={100 - crop.size}
+                      value={crop.y}
+                      onChange={(e) => setCrop({ ...crop, y: parseInt(e.target.value) })}
+                      className="accent-emerald-500 h-1 bg-zinc-800 rounded"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-zinc-400">Crop Size ({crop.size}%):</span>
+                    <input
+                      type="range"
+                      min="30"
+                      max="90"
+                      value={crop.size}
+                      onChange={(e) => {
+                        const newSize = parseInt(e.target.value);
+                        setCrop({
+                          size: newSize,
+                          x: Math.min(crop.x, 100 - newSize),
+                          y: Math.min(crop.y, 100 - newSize),
+                        });
+                      }}
+                      className="accent-emerald-500 h-1 bg-zinc-800 rounded"
+                    />
+                  </div>
                 </div>
 
                 {/* Scrubber Controls */}

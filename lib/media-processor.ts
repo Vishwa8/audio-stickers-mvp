@@ -11,6 +11,11 @@ export interface ProcessMediaOptions {
   startTime: number;
   duration: number;
   id: string;
+  crop?: {
+    x: number; // percentage 0 - 100
+    y: number; // percentage 0 - 100
+    size: number; // percentage 0 - 100 (relative to container dimension)
+  };
 }
 
 export interface ProcessMediaResult {
@@ -68,8 +73,15 @@ export async function processMediaToSticker(
     const destWebpPath = path.join(publicStickersDir, outputWebpName);
     const destOpusPath = path.join(publicStickersDir, outputOpusName);
 
-    // 2. FFmpeg: Render 512x512 Animated WebP with 1:1 center crop
-    // Use ss before -i for fast seek
+    // 2. FFmpeg: Render 512x512 Animated WebP with 1:1 crop
+    let videoFilter = "scale=512:512:force_original_aspect_ratio=increase,crop=512:512,fps=15";
+    if (options.crop) {
+      const { x, y, size } = options.crop;
+      // Crop based on normalized input dimensions: in_w and in_h
+      const cropExpr = `crop=w='min(in_w,in_h)*${(size / 100).toFixed(3)}':h='min(in_w,in_h)*${(size / 100).toFixed(3)}':x='in_w*${(x / 100).toFixed(3)}':y='in_h*${(y / 100).toFixed(3)}',scale=512:512,fps=15`;
+      videoFilter = cropExpr;
+    }
+
     const ffmpegWebpArgs = [
       "-y",
       "-ss",
@@ -79,7 +91,7 @@ export async function processMediaToSticker(
       "-i",
       inputVideoPath,
       "-vf",
-      "scale=512:512:force_original_aspect_ratio=increase,crop=512:512,fps=15",
+      videoFilter,
       "-c:v",
       "libwebp",
       "-lossless",

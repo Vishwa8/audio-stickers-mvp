@@ -41,25 +41,26 @@ Extend WhatsApp Sound Stickers MVP with an in-browser Admin Studio (`/admin`) ca
     - Mode: `"upload"` (FormData with video/gif/audio file) or `"youtube"` (URL string).
     - `startTime`: seconds (e.g. `12.5`).
     - `duration`: seconds (e.g. `3.0`, capped at 10.0s).
-    - `crop`: 1:1 center crop coordinates or fit padding.
+    - `crop`: JSON object with `{ x, y, size }` percentages representing the 1:1 square crop area relative to source dimensions.
     - Metadata: `title`, `category`, `tags`, `isPublic`.
   - Processing Pipeline:
     1. If YouTube: `yt-dlp -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best" --download-sections "*${start}-${end}" -o "/tmp/.../source.mp4" [url]`
-    2. Convert video to 512x512 Animated WebP:
-       `ffmpeg -ss {start} -t {duration} -i {source} -vf "scale=512:512:force_original_aspect_ratio=increase,crop=512:512,fps=15" -c:v libwebp -lossless 0 -compression_level 4 -q:v 60 -loop 0 {dest_webp}`
+    2. Convert video to 512x512 Animated WebP with 1:1 square crop filter:
+       `ffmpeg -ss {start} -t {duration} -i {source} -vf "crop=w='min(in_w,in_h)*{size}':h='min(in_w,in_h)*{size}':x='in_w*{x}':y='in_h*{y}',scale=512:512,fps=15" -c:v libwebp -lossless 0 -compression_level 4 -q:v 60 -loop 0 {dest_webp}`
     3. Extract audio to 48kHz Opus:
        `ffmpeg -ss {start} -t {duration} -i {source} -vn -c:a libopus -b:a 48k -ar 48000 -ac 2 {dest_opus}`
     4. Register record in `stickers-db.json` and respond with generated preview.
 
 ### C. Admin Studio UI (`/admin`)
-- **Header**: Navigation bar, quick switch to home feed, system tools status (`ffmpeg` & `yt-dlp` indicator).
+- **Header**: Navigation bar, quick switch to home feed, inventory refresh.
 - **Source Picker**:
   - Tab 1: **Upload Media** (drag-and-drop video/mp4/gif/mov/webm).
   - Tab 2: **YouTube Link** (URL input with instant preview fetch).
-- **Trimmer & Timing Controls**:
-  - Interactive HTML5 video player.
-  - Start time scrubber & duration slider (1s to 10s max for WhatsApp audio stickers).
-  - "Test Play Trimmed Segment" button to verify before rendering.
+- **Trimmer & 1:1 Live Crop Box**:
+  - Interactive HTML5 video player with live 1:1 emerald square crop guide overlaid on the video canvas.
+  - Interactive Crop X, Crop Y, and Crop Size range sliders to position sticker framing directly.
+  - Start time scrubber & duration slider (0.5s to 10s max for WhatsApp audio stickers).
+  - "Preview Segment" button to loop the exact trimmed cut.
 - **Sticker Metadata Form**:
   - Title / Punchline name.
   - Category dropdown (Vadivelu, Goundamani, Akurana Force, Pop Viral, Reactions, or + Add Custom).

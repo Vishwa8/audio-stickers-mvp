@@ -19,6 +19,15 @@ export async function POST(request: NextRequest) {
     const duration = Math.min(10, Math.max(0.5, parseFloat((formData.get("duration") as string) || "3")));
     const youtubeUrl = (formData.get("youtubeUrl") as string)?.trim();
     const file = formData.get("file") as File | null;
+    const cropJson = formData.get("crop") as string | null;
+    let crop: { x: number; y: number; size: number } | undefined;
+    if (cropJson) {
+      try {
+        crop = JSON.parse(cropJson);
+      } catch (e) {
+        // ignore
+      }
+    }
 
     const id = `sticker_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     let sourceFilePath: string | undefined;
@@ -49,6 +58,7 @@ export async function POST(request: NextRequest) {
       startTime,
       duration,
       id,
+      crop,
     });
 
     // Clean up uploaded temp file
