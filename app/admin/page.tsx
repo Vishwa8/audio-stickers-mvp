@@ -20,6 +20,7 @@ import {
   Film,
 } from "lucide-react";
 import { StickerItem } from "@/types/sticker";
+import { InstagramVideoTrimmer } from "@/components/InstagramVideoTrimmer";
 
 const PRESET_CATEGORIES = [
   "Vadivelu",
@@ -41,6 +42,7 @@ export default function AdminPage() {
   const [startTime, setStartTime] = useState(0);
   const [endTime, setEndTime] = useState(3.0);
   const [videoDuration, setVideoDuration] = useState(10);
+  const [currentVideoTime, setCurrentVideoTime] = useState(0);
   const [isPlayingSegment, setIsPlayingSegment] = useState(false);
 
   const duration = Math.max(0.5, Math.min(10, endTime - startTime));
@@ -360,6 +362,9 @@ export default function AdminPage() {
                     ref={videoRef}
                     src={previewSrc}
                     onLoadedMetadata={handleLoadedMetadata}
+                    onTimeUpdate={() => {
+                      if (videoRef.current) setCurrentVideoTime(videoRef.current.currentTime);
+                    }}
                     className="w-full h-full object-contain pointer-events-none"
                   />
 
@@ -439,88 +444,46 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Scrubber & Dual Range (Start - End) Time Trimmer */}
-                <div className="flex flex-col gap-3 pt-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-300 font-medium flex items-center gap-1.5">
+                {/* Instagram-Style Filmstrip Trimmer (Zero-Typing Visual Cut) */}
+                <div className="flex flex-col gap-2 pt-1 border-t border-zinc-800/80">
+                  <div className="flex items-center justify-between text-xs px-0.5">
+                    <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
                       <Scissors size={13} className="text-emerald-400" />
-                      Cut Range:{" "}
-                      <span className="text-emerald-400 font-mono font-bold">
-                        {startTime.toFixed(1)}s — {endTime.toFixed(1)}s
-                      </span>
+                      Trim Video
                     </span>
-                    <span className="text-zinc-400 font-medium flex items-center gap-1.5">
-                      <Sliders size={13} className="text-emerald-400" />
-                      Clip Length:{" "}
-                      <span className="text-white font-mono font-bold">{duration.toFixed(1)}s</span>
+                    <span className="text-emerald-400 text-[11px] font-medium">
+                      Drag white handles to trim
                     </span>
                   </div>
 
-                  {/* Dual scrubber track visualizing the selected window */}
-                  <div className="relative w-full h-8 flex items-center">
-                    <div className="absolute inset-x-0 h-2 bg-zinc-800 rounded-full" />
-                    {/* Active highlighted window */}
-                    <div
-                      className="absolute h-2 bg-emerald-500 rounded-full"
-                      style={{
-                        left: `${(startTime / (videoDuration || 1)) * 100}%`,
-                        width: `${((endTime - startTime) / (videoDuration || 1)) * 100}%`,
-                      }}
-                    />
-                  </div>
-
-                  {/* Sliders for Start Time and End Time */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[11px] text-zinc-400">
-                        Start Point: <strong className="text-white">{startTime.toFixed(1)}s</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min="0"
-                        max={Math.max(0, endTime - 0.5)}
-                        step="0.1"
-                        value={startTime}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          setStartTime(val);
-                          if (endTime - val > 10) {
-                            setEndTime(val + 10);
-                          }
-                          if (videoRef.current) videoRef.current.currentTime = val;
-                        }}
-                        className="w-full accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[11px] text-zinc-400">
-                        End Point: <strong className="text-white">{endTime.toFixed(1)}s</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min={startTime + 0.5}
-                        max={Math.min(videoDuration, startTime + 10.0)}
-                        step="0.1"
-                        value={endTime}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          setEndTime(val);
-                          if (videoRef.current) videoRef.current.currentTime = val;
-                        }}
-                        className="w-full accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
-                      />
-                    </div>
-                  </div>
+                  <InstagramVideoTrimmer
+                    videoSrc={previewSrc}
+                    duration={videoDuration}
+                    currentTime={currentVideoTime}
+                    startTime={startTime}
+                    endTime={endTime}
+                    maxDuration={10}
+                    minDuration={0.5}
+                    onTrimChange={(newStart, newEnd) => {
+                      setStartTime(newStart);
+                      setEndTime(newEnd);
+                    }}
+                    onSeek={(time) => {
+                      if (videoRef.current) {
+                        videoRef.current.currentTime = time;
+                        setCurrentVideoTime(time);
+                      }
+                    }}
+                  />
 
                   {/* Test play button */}
                   <button
                     type="button"
                     onClick={isPlayingSegment ? handleStopSegment : handleTestSegment}
-                    className="mt-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-emerald-400 transition"
+                    className="mt-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-emerald-400 border border-zinc-700/60 transition"
                   >
                     {isPlayingSegment ? <Pause size={14} /> : <Play size={14} />}
-                    <span>{isPlayingSegment ? "Stop Segment" : "Preview Cut Segment"}</span>
+                    <span>{isPlayingSegment ? "Stop Preview" : "Play Trimmed Loop"}</span>
                   </button>
                 </div>
               </div>

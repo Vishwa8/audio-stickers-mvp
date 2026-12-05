@@ -18,7 +18,7 @@
 
 - [x] **Phase 3: Admin Studio Interface (`/admin`)**
   - [x] Source selection: Local File Upload & YouTube Link tabs
-  - [x] Video preview & dual-range time trimmer (explicit Start Time — End Time with timeline highlight track)
+  - [x] Instagram-style direct visual filmstrip trimmer (zero-typing drag handles & sliding window)
   - [x] Real-time 1:1 visual crop box overlay with X, Y, and Size controls
   - [x] Metadata form: Title, Category selector / custom category, Tags, Public toggle
   - [x] Processing indicator & live test preview before finalizing
