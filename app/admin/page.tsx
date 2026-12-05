@@ -20,7 +20,7 @@ import {
   Film,
 } from "lucide-react";
 import { StickerItem } from "@/types/sticker";
-import { InstagramVideoTrimmer } from "@/components/InstagramVideoTrimmer";
+import { VideoTrimmer } from "@/components/VideoTrimmer";
 
 const PRESET_CATEGORIES = [
   "Vadivelu",
@@ -456,7 +456,7 @@ export default function AdminPage() {
                     </span>
                   </div>
 
-                  <InstagramVideoTrimmer
+                  <VideoTrimmer
                     videoSrc={previewSrc}
                     duration={videoDuration}
                     currentTime={currentVideoTime}

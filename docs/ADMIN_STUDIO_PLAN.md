@@ -56,10 +56,11 @@ Extend WhatsApp Sound Stickers MVP with an in-browser Admin Studio (`/admin`) ca
 - **Source Picker**:
   - Tab 1: **Upload Media** (drag-and-drop video/mp4/gif/mov/webm).
   - Tab 2: **YouTube Link** (URL input with instant preview fetch).
-- **Instagram-Style Visual Filmstrip Trimmer (`components/InstagramVideoTrimmer.tsx`)**:
+- **Visual Filmstrip Video Trimmer (`components/VideoTrimmer.tsx`)**:
   - Dynamically extracts video frame snapshots across the video duration into a horizontal filmstrip.
   - Zero-typing UI: Draggable white left/right pill handles to pull start and end boundaries directly.
   - Draggable selection window: Grab the center of the frame to slide the chosen time slice along the timeline.
+  - **Timeline Zoom Engine (1x - 4x & Fit)**: Zoom buttons stretch timeline canvas up to 400% width with smooth horizontal scrolling, enabling sub-second frame-accurate drag trimming even on long videos.
   - Live emerald playhead indicator showing real-time playback position.
   - Enforces minimum 0.5s duration and maximum 10s sticker duration limits automatically.
 - **Sticker Metadata Form**:
