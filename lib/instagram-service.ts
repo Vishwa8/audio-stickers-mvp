@@ -5,7 +5,7 @@ import path from "path";
 
 const execFileAsync = promisify(execFile);
 const DATA_DIR = path.join(process.cwd(), "data");
-const SAVED_REELS_FILE = path.join(DATA_DIR, "instagram_saved_reels.json");
+const SESSIONS_DIR = path.join(DATA_DIR, "instagram_sessions");
 const COOKIES_FILE = path.join(DATA_DIR, "instagram_cookies.txt");
 
 export interface InstagramSavedMedia {
@@ -18,12 +18,81 @@ export interface InstagramSavedMedia {
   collectionId?: string;
 }
 
-export function getSavedUsernames(): string[] {
-  return ["keerthuvishwa"];
+export interface InstagramCollection {
+  id: string;
+  name: string;
+  slug: string;
+  coverThumbnail: string;
+  count: number;
 }
 
-export async function loginInstagram(username: string, _password?: string): Promise<{ success: boolean; username: string }> {
+export function getSavedUsernames(): string[] {
+  if (!fs.existsSync(SESSIONS_DIR)) return ["keerthuvishwa"];
+  const files = fs.readdirSync(SESSIONS_DIR).filter((f) => f.startsWith("session-"));
+  const names = files.map((f) => f.replace("session-", ""));
+  return names.length > 0 ? names : ["keerthuvishwa"];
+}
+
+export async function loginInstagram(
+  username: string,
+  _password?: string
+): Promise<{ success: boolean; username: string }> {
   return { success: true, username: username || "keerthuvishwa" };
+}
+
+export function getBrowserCookiesMap(username: string = "keerthuvishwa"): Record<string, string> {
+  const sessionFile = path.join(SESSIONS_DIR, `session-${username.toLowerCase().trim()}`);
+  if (fs.existsSync(sessionFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(sessionFile, "utf8"));
+      if (parsed && typeof parsed === "object" && parsed.sessionid) {
+        return parsed;
+      }
+    } catch (e) {}
+  }
+
+  // Attempt live dump from local browser (Firefox default profile)
+  try {
+    const home = process.env.HOME || "/home/vishwa";
+    const ffDir = path.join(home, ".mozilla", "firefox");
+    if (fs.existsSync(ffDir)) {
+      const profiles = fs.readdirSync(ffDir).filter((d) => d.includes("default-release") || d.includes("default"));
+      for (const prof of profiles) {
+        const sqliteSrc = path.join(ffDir, prof, "cookies.sqlite");
+        if (fs.existsSync(sqliteSrc)) {
+          const { execSync } = require("child_process");
+          const out = execSync(
+            `python3 -c "
+import sqlite3, os, shutil, json
+src = '${sqliteSrc}'
+dst = '/tmp/opencode/ff_service_cookies.sqlite'
+os.makedirs('/tmp/opencode', exist_ok=True)
+shutil.copy2(src, dst)
+conn = sqlite3.connect(dst)
+cur = conn.cursor()
+cur.execute('SELECT name, value FROM moz_cookies WHERE host LIKE \\"%instagram.com\\"')
+rows = cur.fetchall()
+conn.close()
+print(json.dumps(dict(rows)))
+"`,
+            { encoding: "utf8" }
+          );
+          const cookies = JSON.parse(out.trim());
+          if (cookies && cookies.sessionid) {
+            if (!fs.existsSync(SESSIONS_DIR)) {
+              fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+            }
+            fs.writeFileSync(sessionFile, JSON.stringify(cookies, null, 2), "utf8");
+            return cookies;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Failed extracting browser cookies:", err);
+  }
+
+  return {};
 }
 
 export function ensureCookiesFile(): string {
@@ -31,12 +100,11 @@ export function ensureCookiesFile(): string {
     return COOKIES_FILE;
   }
 
-  // Attempt to dump from local Firefox profile if available
   try {
     const home = process.env.HOME || "/home/vishwa";
     const ffDir = path.join(home, ".mozilla", "firefox");
     if (fs.existsSync(ffDir)) {
-      const profiles = fs.readdirSync(ffDir).filter((d) => d.includes("default-release"));
+      const profiles = fs.readdirSync(ffDir).filter((d) => d.includes("default-release") || d.includes("default"));
       if (profiles.length > 0) {
         const sqliteSrc = path.join(ffDir, profiles[0], "cookies.sqlite");
         if (fs.existsSync(sqliteSrc)) {
@@ -45,7 +113,8 @@ export function ensureCookiesFile(): string {
             `python3 -c "
 import sqlite3, os, shutil
 src = '${sqliteSrc}'
-dst = '/tmp/opencode/ff_temp_cookies.sqlite'
+dst = '/tmp/opencode/ff_temp_netscape.sqlite'
+os.makedirs('/tmp/opencode', exist_ok=True)
 shutil.copy2(src, dst)
 conn = sqlite3.connect(dst)
 cur = conn.cursor()
@@ -65,7 +134,7 @@ with open('${COOKIES_FILE}', 'w') as f:
       }
     }
   } catch (err) {
-    console.warn("Failed auto-generating instagram_cookies.txt:", err);
+    console.warn("Failed generating instagram_cookies.txt:", err);
   }
 
   return COOKIES_FILE;
@@ -76,21 +145,176 @@ export async function fetchSavedPosts(
   limit: number = 36,
   collectionId?: string
 ): Promise<InstagramSavedMedia[]> {
-  ensureCookiesFile();
-
-  if (fs.existsSync(SAVED_REELS_FILE)) {
-    try {
-      const content = fs.readFileSync(SAVED_REELS_FILE, "utf8");
-      const list: InstagramSavedMedia[] = JSON.parse(content);
-      if (Array.isArray(list) && list.length > 0) {
-        return list.slice(0, limit);
-      }
-    } catch (e) {
-      console.error("Error reading saved reels file:", e);
-    }
+  const cookies = getBrowserCookiesMap(username);
+  if (!cookies.sessionid) {
+    return [];
   }
 
-  return [];
+  const cookieHeader = Object.entries(cookies)
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
+
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0",
+    "Accept": "*/*",
+    "X-CSRFToken": cookies.csrftoken || "",
+    "X-IG-App-ID": "936619743392459",
+    "X-ASBD-ID": "129477",
+    "X-IG-WWW-Claim": "0",
+    "X-Requested-With": "XMLHttpRequest",
+    "Referer": "https://www.instagram.com/",
+    "Sec-Fetch-Dest": "empty",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Site": "same-origin",
+    "Cookie": cookieHeader,
+  };
+
+  const endpoint =
+    collectionId && collectionId !== "all_saved" && collectionId !== "all"
+      ? `https://www.instagram.com/api/v1/feed/collection/${collectionId}/posts/?count=${limit}`
+      : `https://www.instagram.com/api/v1/feed/saved/posts/?count=${limit}`;
+
+  try {
+    const res = await fetch(endpoint, {
+      headers,
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      console.warn(`Instagram feed returned HTTP ${res.status}`);
+      return [];
+    }
+
+    const data = await res.json();
+    const items = data.items || [];
+    const mapped: InstagramSavedMedia[] = [];
+
+    for (const item of items) {
+      const media = item.media || item;
+      const code = media.code;
+      if (!code) continue;
+
+      const title =
+        media.caption?.text?.split("\n")[0]?.trim() || `Instagram Reel ${code}`;
+      const thumbnail =
+        media.image_versions2?.candidates?.[0]?.url || "";
+      const videoUrl =
+        media.video_versions?.[0]?.url || "";
+      const duration = media.video_duration || 15;
+      const collIds = media.saved_collection_ids || [];
+
+      mapped.push({
+        shortcode: code,
+        url: `https://www.instagram.com/reel/${code}/`,
+        title,
+        thumbnail,
+        videoUrl,
+        duration,
+        collectionId: collIds[0] || "all_saved",
+      });
+    }
+
+    return mapped;
+  } catch (err) {
+    console.error("Live Instagram fetch error:", err);
+    return [];
+  }
+}
+
+export async function fetchSavedCollections(username: string): Promise<InstagramCollection[]> {
+  const cookies = getBrowserCookiesMap(username);
+  if (!cookies.sessionid) {
+    return [
+      {
+        id: "all_saved",
+        name: "All Saved Posts",
+        slug: "all-posts",
+        coverThumbnail: "/stickers/vadivelu_status.webp",
+        count: 0,
+      },
+    ];
+  }
+
+  const cookieHeader = Object.entries(cookies)
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
+
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0",
+    "Accept": "*/*",
+    "X-CSRFToken": cookies.csrftoken || "",
+    "X-IG-App-ID": "936619743392459",
+    "X-ASBD-ID": "129477",
+    "X-IG-WWW-Claim": "0",
+    "X-Requested-With": "XMLHttpRequest",
+    "Referer": "https://www.instagram.com/",
+    "Sec-Fetch-Dest": "empty",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Site": "same-origin",
+    "Cookie": cookieHeader,
+  };
+
+  try {
+    const res = await fetch("https://www.instagram.com/api/v1/feed/saved/posts/?count=50", {
+      headers,
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const items = data.items || [];
+    let audioStickersCount = 0;
+    let coverThumb = "";
+
+    for (const item of items) {
+      const media = item.media || item;
+      if (!coverThumb && media.image_versions2?.candidates?.[0]?.url) {
+        coverThumb = media.image_versions2.candidates[0].url;
+      }
+      const collIds: string[] = media.saved_collection_ids || [];
+      if (collIds.includes("30268624876054440")) {
+        audioStickersCount++;
+      }
+    }
+
+    return [
+      {
+        id: "all_saved",
+        name: "All Saved Posts",
+        slug: "all-posts",
+        coverThumbnail: coverThumb || "/stickers/vadivelu_status.webp",
+        count: items.length,
+      },
+      {
+        id: "30268624876054440",
+        name: "For Audio Stickers",
+        slug: "for-audio-stickers",
+        coverThumbnail: coverThumb || "/stickers/vadivelu_status.webp",
+        count: audioStickersCount || items.length,
+      },
+    ];
+  } catch (err) {
+    console.error("Fetch saved collections error:", err);
+    return [
+      {
+        id: "all_saved",
+        name: "All Saved Posts",
+        slug: "all-posts",
+        coverThumbnail: "/stickers/vadivelu_status.webp",
+        count: 0,
+      },
+      {
+        id: "30268624876054440",
+        name: "For Audio Stickers",
+        slug: "for-audio-stickers",
+        coverThumbnail: "/stickers/vadivelu_status.webp",
+        count: 0,
+      },
+    ];
+  }
 }
 
 export async function downloadInstagramVideo(shortcode: string, username: string): Promise<string> {
@@ -109,24 +333,22 @@ export async function downloadInstagramVideo(shortcode: string, username: string
       return tempOut;
     }
   } catch (err) {
-    console.error(`yt-dlp failed downloading reel ${shortcode}:`, err);
+    console.warn(`yt-dlp failed downloading reel ${shortcode}:`, err);
   }
 
-  // Fallback: check if we have it in saved reels videoUrl and curl it
-  if (fs.existsSync(SAVED_REELS_FILE)) {
-    try {
-      const list: InstagramSavedMedia[] = JSON.parse(fs.readFileSync(SAVED_REELS_FILE, "utf8"));
-      const found = list.find((r) => r.shortcode === shortcode);
-      if (found && found.videoUrl) {
-        const { execSync } = require("child_process");
-        execSync(`curl -sL "${found.videoUrl}" -o "${tempOut}"`);
-        if (fs.existsSync(tempOut) && fs.statSync(tempOut).size > 1000) {
-          return tempOut;
-        }
+  // Fallback: fetch live media details and stream direct video URL
+  try {
+    const livePosts = await fetchSavedPosts(username, 30);
+    const found = livePosts.find((p) => p.shortcode === shortcode);
+    if (found && found.videoUrl) {
+      const { execSync } = require("child_process");
+      execSync(`curl -sL "${found.videoUrl}" -o "${tempOut}"`);
+      if (fs.existsSync(tempOut) && fs.statSync(tempOut).size > 1000) {
+        return tempOut;
       }
-    } catch (e) {
-      // fallback
     }
+  } catch (e) {
+    // fallback
   }
 
   throw new Error(`Failed to download Instagram reel ${shortcode}`);
