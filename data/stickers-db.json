@@ -1,37 +1,5 @@
 [
   {
-    "id": "sticker_1796462762019_ekoco",
-    "title": "Aadu 3 2026 Original 720p HD (950 MB)",
-    "category": "aadu 3",
-    "webpUrl": "/stickers/custom_sticker_1796462762019_ekoco.webp",
-    "opusUrl": "/stickers/custom_sticker_1796462762019_ekoco.opus",
-    "webpKb": 540,
-    "opusKb": 60,
-    "tags": [
-      "aadu 3 2026 original 720p hd (950 mb)",
-      "aadu 3"
-    ],
-    "isPublic": true,
-    "createdAt": "2026-12-05T09:26:50.646Z",
-    "sourceType": "upload"
-  },
-  {
-    "id": "sticker_1796460933303_ikprr",
-    "title": "Avengers Endgame 2019 HD",
-    "category": "Vadivelu",
-    "webpUrl": "/stickers/custom_sticker_1796460933303_ikprr.webp",
-    "opusUrl": "/stickers/custom_sticker_1796460933303_ikprr.opus",
-    "webpKb": 749,
-    "opusKb": 41,
-    "tags": [
-      "avengers endgame 2019 hd",
-      "vadivelu"
-    ],
-    "isPublic": true,
-    "createdAt": "2026-12-05T08:56:18.009Z",
-    "sourceType": "upload"
-  },
-  {
     "id": "goundamani_status",
     "title": "Goundamani Status",
     "category": "Goundamani",

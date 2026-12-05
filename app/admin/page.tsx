@@ -77,6 +77,8 @@ export default function AdminPage() {
   const [playerAspect, setPlayerAspect] = useState<"landscape" | "portrait">("landscape");
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [youtubeAudioUrl, setYoutubeAudioUrl] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const duration = Math.max(0.5, Math.min(10, endTime - startTime));
 
@@ -298,6 +300,7 @@ export default function AdminPage() {
       setFile(selected);
       const url = URL.createObjectURL(selected);
       setPreviewSrc(url);
+      setYoutubeAudioUrl(null);
       setStartTime(0);
       setEndTime(Math.min(3.0, 10));
       setIsPlayingSegment(false);
@@ -324,12 +327,20 @@ export default function AdminPage() {
     if (!videoRef.current) return;
     videoRef.current.currentTime = startTime;
     videoRef.current.play();
+    if (audioRef.current) {
+      audioRef.current.currentTime = startTime;
+      audioRef.current.play().catch(() => {});
+    }
     setIsPlayingSegment(true);
 
     const checkTime = () => {
       if (!videoRef.current) return;
       if (videoRef.current.currentTime >= endTime) {
         videoRef.current.pause();
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = startTime;
+        }
         setIsPlayingSegment(false);
         videoRef.current.currentTime = startTime;
       } else if (!videoRef.current.paused) {
@@ -343,6 +354,9 @@ export default function AdminPage() {
     if (videoRef.current) {
       videoRef.current.pause();
       setIsPlayingSegment(false);
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
     }
   };
 
@@ -481,6 +495,11 @@ export default function AdminPage() {
       if (data.streamUrl) {
         setPreviewSrc(data.streamUrl);
       }
+      if (data.audioUrl) {
+        setYoutubeAudioUrl(data.audioUrl);
+      } else {
+        setYoutubeAudioUrl(null);
+      }
       if (data.duration) {
         setVideoDuration(data.duration);
       }
@@ -501,6 +520,7 @@ export default function AdminPage() {
   const handleSelectSavedPost = async (post: { shortcode: string; title: string; videoUrl?: string }) => {
     setSelectedInstaShortcode(post.shortcode);
     setErrorMsg(null);
+    setYoutubeAudioUrl(null);
 
     // Use direct web video preview from post
     const videoSrc = post.videoUrl || `/stickers/vadivelu_status.webp`;
@@ -615,18 +635,22 @@ export default function AdminPage() {
     }
   };
 
-  // Delete Sticker
+  // Delete Sticker with instant live update
   const handleDeleteSticker = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this sticker?")) return;
+    const previous = [...stickersList];
+    setStickersList((prev) => prev.filter((s) => s.id !== id));
+
     try {
       const res = await fetch(`/api/admin/stickers/${id}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        setStickersList((prev) => prev.filter((s) => s.id !== id));
+      if (!res.ok) {
+        setStickersList(previous);
+        console.error("Delete failed on server");
       }
     } catch (err) {
       console.error("Delete failed:", err);
+      setStickersList(previous);
     }
   };
 
@@ -889,11 +913,37 @@ export default function AdminPage() {
                     onLoadedMetadata={handleLoadedMetadata}
                     onTimeUpdate={() => {
                       if (videoRef.current) setCurrentVideoTime(videoRef.current.currentTime);
+                      if (audioRef.current && videoRef.current) {
+                        if (Math.abs(audioRef.current.currentTime - videoRef.current.currentTime) > 0.3) {
+                          audioRef.current.currentTime = videoRef.current.currentTime;
+                        }
+                      }
                     }}
-                    onPlay={() => setIsVideoPlaying(true)}
-                    onPause={() => setIsVideoPlaying(false)}
+                    onPlay={() => {
+                      setIsVideoPlaying(true);
+                      if (audioRef.current) audioRef.current.play().catch(() => {});
+                    }}
+                    onPause={() => {
+                      setIsVideoPlaying(false);
+                      if (audioRef.current) audioRef.current.pause();
+                    }}
+                    onSeeking={() => {
+                      if (audioRef.current && videoRef.current) {
+                        audioRef.current.currentTime = videoRef.current.currentTime;
+                      }
+                    }}
                     className="w-full h-full object-contain pointer-events-none"
                   />
+
+                  {/* YouTube synchronized audio playback element */}
+                  {youtubeAudioUrl && (
+                    <audio
+                      ref={audioRef}
+                      src={youtubeAudioUrl}
+                      preload="auto"
+                      muted={isMuted}
+                    />
+                  )}
 
                   {/* Dark backdrop overlay outside crop */}
                   <div className="absolute inset-0 bg-black/40 pointer-events-none" />
@@ -907,8 +957,10 @@ export default function AdminPage() {
                           if (!videoRef.current) return;
                           if (videoRef.current.paused) {
                             videoRef.current.play();
+                            audioRef.current?.play().catch(() => {});
                           } else {
                             videoRef.current.pause();
+                            audioRef.current?.pause();
                           }
                         }}
                         className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition active:scale-95"
@@ -920,8 +972,10 @@ export default function AdminPage() {
                         type="button"
                         onClick={() => {
                           if (!videoRef.current) return;
-                          videoRef.current.muted = !videoRef.current.muted;
-                          setIsMuted(videoRef.current.muted);
+                          const nextMuted = !videoRef.current.muted;
+                          videoRef.current.muted = nextMuted;
+                          if (audioRef.current) audioRef.current.muted = nextMuted;
+                          setIsMuted(nextMuted);
                         }}
                         className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition"
                       >
@@ -1093,6 +1147,9 @@ export default function AdminPage() {
                       if (videoRef.current) {
                         videoRef.current.currentTime = time;
                         setCurrentVideoTime(time);
+                      }
+                      if (audioRef.current) {
+                        audioRef.current.currentTime = time;
                       }
                     }}
                   />
@@ -1403,6 +1460,7 @@ export default function AdminPage() {
                         <img
                           src={post.thumbnail}
                           alt={post.title}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition"
                           loading="lazy"
                         />

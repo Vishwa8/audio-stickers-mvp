@@ -72,16 +72,12 @@ export function deleteSticker(id: string): boolean {
   const filtered = list.filter((s) => s.id !== id);
   fs.writeFileSync(DB_FILE, JSON.stringify(filtered, null, 2), "utf8");
 
-  // Attempt to delete public files if they are not shared preset files
+  // Attempt to delete public files
   try {
-    if (target.webpUrl.startsWith("/stickers/custom_")) {
-      const webpPath = path.join(process.cwd(), "public", target.webpUrl);
-      if (fs.existsSync(webpPath)) fs.unlinkSync(webpPath);
-    }
-    if (target.opusUrl.startsWith("/stickers/custom_")) {
-      const opusPath = path.join(process.cwd(), "public", target.opusUrl);
-      if (fs.existsSync(opusPath)) fs.unlinkSync(opusPath);
-    }
+    const webpPath = path.join(process.cwd(), "public", target.webpUrl);
+    if (fs.existsSync(webpPath)) fs.unlinkSync(webpPath);
+    const opusPath = path.join(process.cwd(), "public", target.opusUrl);
+    if (fs.existsSync(opusPath)) fs.unlinkSync(opusPath);
   } catch (e) {
     console.warn("Failed removing sticker files:", e);
   }

@@ -26,18 +26,20 @@ export async function POST(request: NextRequest) {
     const thumbnail = parts[1] || "";
     const duration = parseFloat(parts[2] || "60");
 
-    // Get direct streaming video URL for in-browser playback
+    // Get direct streaming video & audio URLs for in-browser playback
     let streamUrl = "";
+    let audioUrl = "";
     try {
       const { stdout: urlOut } = await execFileAsync("yt-dlp", [
         "-f",
-        "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio/best",
+        "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best",
         "-g",
         "--no-playlist",
         url,
       ]);
       const lines = urlOut.trim().split("\n");
       streamUrl = lines[0] || "";
+      audioUrl = lines[1] || "";
     } catch (e) {
       // fallback
     }
@@ -48,6 +50,7 @@ export async function POST(request: NextRequest) {
       thumbnail,
       duration: isNaN(duration) ? 60 : duration,
       streamUrl: streamUrl || thumbnail,
+      audioUrl: audioUrl || "",
     });
   } catch (error) {
     console.error("YouTube metadata fetch error:", error);

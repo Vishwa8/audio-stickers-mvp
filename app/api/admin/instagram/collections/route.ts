@@ -12,34 +12,33 @@ export async function GET(request: NextRequest) {
 
     // Standard Instagram saved collections list
     // Returns default All Posts collection + custom saved collections
+    let savedCount = 30;
+    let firstThumb = "/stickers/vadivelu_status.webp";
+    const savedFile = path.join(process.cwd(), "data", "instagram_saved_reels.json");
+    if (fs.existsSync(savedFile)) {
+      try {
+        const items = JSON.parse(fs.readFileSync(savedFile, "utf8"));
+        if (Array.isArray(items) && items.length > 0) {
+          savedCount = items.length;
+          if (items[0].thumbnail) firstThumb = items[0].thumbnail;
+        }
+      } catch (e) {}
+    }
+
     const collections = [
       {
         id: "all_saved",
         name: "All Saved Posts",
         slug: "all-posts",
-        coverThumbnail: "/stickers/vadivelu_status.webp",
-        count: 42,
+        coverThumbnail: firstThumb,
+        count: savedCount,
       },
       {
         id: "30268624876054440",
         name: "For Audio Stickers",
         slug: "for-audio-stickers",
-        coverThumbnail: "/stickers/goundamani_status.webp",
-        count: 18,
-      },
-      {
-        id: "tamil_comedy",
-        name: "Tamil Comedy Punchlines",
-        slug: "tamil-comedy",
-        coverThumbnail: "/stickers/meme_10_jojo_ayayay.webp",
-        count: 24,
-      },
-      {
-        id: "reactions",
-        name: "Reaction Memes",
-        slug: "reactions",
-        coverThumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-        count: 15,
+        coverThumbnail: firstThumb,
+        count: savedCount,
       },
     ];
 
