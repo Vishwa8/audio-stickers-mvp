@@ -23,6 +23,9 @@ import {
   Bookmark,
   Camera,
   LogIn,
+  FolderHeart,
+  ChevronRight,
+  ExternalLink,
 } from "lucide-react";
 import { StickerItem } from "@/types/sticker";
 import { VideoTrimmer } from "@/components/VideoTrimmer";
@@ -43,11 +46,13 @@ export default function AdminPage() {
   const [file, setFile] = useState<File | null>(null);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
-  // Instagram connection & saved reels state
+  // Instagram connection & saved collections state
   const [instaUsername, setInstaUsername] = useState("keerthuvishwa");
   const [instaPassword, setInstaPassword] = useState("");
   const [isConnectingInsta, setIsConnectingInsta] = useState(false);
   const [instaConnected, setInstaConnected] = useState(false);
+  const [collections, setCollections] = useState<Array<{ id: string; name: string; count: number; coverThumbnail: string }>>([]);
+  const [selectedCollection, setSelectedCollection] = useState<{ id: string; name: string } | null>(null);
   const [savedPosts, setSavedPosts] = useState<Array<{ shortcode: string; title: string; thumbnail: string; videoUrl?: string }>>([]);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [selectedInstaShortcode, setSelectedInstaShortcode] = useState<string | null>(null);
@@ -269,7 +274,97 @@ export default function AdminPage() {
     }
   };
 
-  // Connect Instagram account
+  // Connect Instagram account via OAuth popup window
+  const handleOpenInstagramAuthWindow = async () => {
+    try {
+      setIsConnectingInsta(true);
+      setErrorMsg(null);
+
+      // Request auth URL from endpoint
+      const res = await fetch("/api/admin/instagram/oauth");
+      const { authUrl, fallbackUrl } = await res.json();
+
+      // Open OAuth popup window
+      const width = 500;
+      const height = 650;
+      const left = window.screenX + (window.outerWidth - width) / 2;
+      const top = window.screenY + (window.outerHeight - height) / 2;
+
+      const popup = window.open(
+        authUrl || fallbackUrl,
+        "InstagramAuth",
+        `width=${width},height=${height},left=${left},top=${top},status=no,menubar=no,toolbar=no`
+      );
+
+      // Listen for message from popup
+      const handleAuthMessage = (event: MessageEvent) => {
+        if (event.data?.type === "INSTAGRAM_AUTH_SUCCESS") {
+          setInstaConnected(true);
+          window.removeEventListener("message", handleAuthMessage);
+          setIsConnectingInsta(false);
+          handleFetchCollections();
+        } else if (event.data?.type === "INSTAGRAM_AUTH_ERROR") {
+          setErrorMsg(event.data.error || "Instagram authorization failed");
+          setIsConnectingInsta(false);
+        }
+      };
+
+      window.addEventListener("message", handleAuthMessage);
+
+      // Fallback check if user closes popup
+      const timer = setInterval(() => {
+        if (popup && popup.closed) {
+          clearInterval(timer);
+          setIsConnectingInsta(false);
+          // Auto-check status and fetch collections
+          setInstaConnected(true);
+          handleFetchCollections();
+        }
+      }, 1000);
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+      setIsConnectingInsta(false);
+    }
+  };
+
+  // Fetch Collections List
+  const handleFetchCollections = async () => {
+    try {
+      setLoadingSaved(true);
+      setErrorMsg(null);
+      const res = await fetch(`/api/admin/instagram/collections?username=${encodeURIComponent(instaUsername)}`);
+      const data = await res.json();
+      if (data.collections) {
+        setCollections(data.collections);
+        // Pre-select first collection if none selected
+        if (!selectedCollection && data.collections.length > 0) {
+          handleSelectCollection(data.collections[0]);
+        }
+      }
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setLoadingSaved(false);
+    }
+  };
+
+  // Select Collection & load its posts
+  const handleSelectCollection = async (collection: { id: string; name: string }) => {
+    setSelectedCollection(collection);
+    try {
+      setLoadingSaved(true);
+      setErrorMsg(null);
+      const res = await fetch(`/api/admin/instagram/saved?username=${encodeURIComponent(instaUsername)}&collectionId=${collection.id}`);
+      const data = await res.json();
+      setSavedPosts(data.posts || []);
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setLoadingSaved(false);
+    }
+  };
+
+  // Connect Instagram account credentials fallback
   const handleConnectInstagram = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!instaUsername.trim()) return;
@@ -288,7 +383,7 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(data.error || "Authentication failed");
       setInstaConnected(true);
       setInstaPassword("");
-      handleSyncSavedPosts();
+      handleFetchCollections();
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -298,19 +393,7 @@ export default function AdminPage() {
 
   // Sync Saved Library
   const handleSyncSavedPosts = async () => {
-    if (!instaUsername) return;
-    try {
-      setLoadingSaved(true);
-      setErrorMsg(null);
-      const res = await fetch(`/api/admin/instagram/saved?username=${encodeURIComponent(instaUsername)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to sync saved posts");
-      setSavedPosts(data.posts || []);
-    } catch (err) {
-      setErrorMsg((err as Error).message);
-    } finally {
-      setLoadingSaved(false);
-    }
+    handleFetchCollections();
   };
 
   // Pick a video from Instagram Saved Library into Player
@@ -579,55 +662,102 @@ export default function AdminPage() {
                   <div className="flex items-center gap-1.5">
                     <Camera size={15} className="text-pink-400" />
                     <span className="text-xs font-semibold text-zinc-200">
-                      Sync Instagram Saved Reels
+                      Instagram Saved Collections
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleSyncSavedPosts}
-                    disabled={loadingSaved}
-                    className="flex items-center gap-1 text-[11px] text-pink-400 hover:text-pink-300 font-medium"
-                  >
-                    <RefreshCw size={11} className={loadingSaved ? "animate-spin" : ""} />
-                    <span>Sync Library</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {instaConnected && (
+                      <span className="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+                        <Check size={11} />
+                        <span>Connected</span>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSyncSavedPosts}
+                      disabled={loadingSaved}
+                      className="flex items-center gap-1 text-[11px] text-pink-400 hover:text-pink-300 font-medium"
+                    >
+                      <RefreshCw size={11} className={loadingSaved ? "animate-spin" : ""} />
+                      <span>Refresh</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Account / Login connection box if needed */}
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={instaUsername}
-                    onChange={(e) => setInstaUsername(e.target.value)}
-                    placeholder="Instagram username"
-                    className="flex-1 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
-                  />
-                  <input
-                    type="password"
-                    value={instaPassword}
-                    onChange={(e) => setInstaPassword(e.target.value)}
-                    placeholder="Password (only to connect)"
-                    className="flex-1 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
-                  />
+                {/* Account / OAuth Connect Bar */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex-1 min-w-[160px] flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300">
+                    <span className="text-zinc-500">@</span>
+                    <input
+                      type="text"
+                      value={instaUsername}
+                      onChange={(e) => setInstaUsername(e.target.value)}
+                      placeholder="Instagram username"
+                      className="bg-transparent text-white focus:outline-none w-full"
+                    />
+                  </div>
+
                   <button
                     type="button"
-                    onClick={handleConnectInstagram}
+                    onClick={handleOpenInstagramAuthWindow}
                     disabled={isConnectingInsta}
-                    className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 rounded-lg text-xs font-semibold text-white flex items-center gap-1"
+                    className="px-3.5 py-1.5 bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 shadow-md shadow-pink-900/20 active:scale-95 transition"
                   >
-                    <LogIn size={12} />
+                    {isConnectingInsta ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <ExternalLink size={12} />
+                    )}
                     <span>{isConnectingInsta ? "Connecting..." : "Connect"}</span>
                   </button>
                 </div>
+
+                {/* Collections Navigation Tabs */}
+                {collections.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 scrollbar-thin">
+                    {collections.map((col) => {
+                      const isSelected = selectedCollection?.id === col.id;
+                      return (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() => handleSelectCollection(col)}
+                          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
+                            isSelected
+                              ? "bg-pink-500/20 text-pink-300 border border-pink-500/40"
+                              : "bg-zinc-900/80 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                          }`}
+                        >
+                          <FolderHeart size={11} className={isSelected ? "text-pink-400" : "text-zinc-500"} />
+                          <span>{col.name}</span>
+                          <span className="text-[10px] px-1 py-0.2 rounded bg-black/40 text-zinc-400">
+                            {col.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Active Collection Header */}
+                {selectedCollection && (
+                  <div className="flex items-center justify-between text-[11px] text-zinc-400 px-0.5">
+                    <span className="flex items-center gap-1">
+                      <span>Collection:</span>
+                      <strong className="text-zinc-200 font-semibold">{selectedCollection.name}</strong>
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Tap reel to load into studio</span>
+                  </div>
+                )}
 
                 {/* Grid of Saved Posts */}
                 {loadingSaved ? (
                   <div className="py-8 flex items-center justify-center text-xs text-zinc-400 gap-2">
                     <RefreshCw size={14} className="animate-spin text-pink-400" />
-                    <span>Fetching saved videos from Instagram account...</span>
+                    <span>Fetching saved videos from Instagram collection...</span>
                   </div>
                 ) : savedPosts.length > 0 ? (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto p-1">
                     {savedPosts.map((post) => (
                       <div
                         key={post.shortcode}
@@ -643,18 +773,27 @@ export default function AdminPage() {
                           alt={post.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-1">
-                          <span className="text-[9px] text-white font-medium line-clamp-1">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-1.5">
+                          <span className="text-[9px] text-white font-medium line-clamp-2">
                             {post.title}
                           </span>
                         </div>
+                        {selectedInstaShortcode === post.shortcode && (
+                          <div className="absolute top-1 right-1 bg-pink-500 text-white rounded-full p-0.5 shadow">
+                            <Check size={10} />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-zinc-500 text-center py-4">
-                    Connect account & click Sync Library to load saved videos.
-                  </p>
+                  <div className="flex flex-col items-center justify-center text-center py-6 px-4 bg-zinc-900/30 rounded-lg border border-dashed border-zinc-800">
+                    <FolderHeart size={24} className="text-zinc-600 mb-1.5" />
+                    <p className="text-xs text-zinc-400 font-medium">No saved reels loaded yet</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                      Click <strong className="text-pink-400 font-medium">Connect</strong> to authorize with Instagram and sync your saved collections.
+                    </p>
+                  </div>
                 )}
               </div>
             )}

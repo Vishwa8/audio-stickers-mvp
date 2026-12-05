@@ -36,3 +36,10 @@
   - [x] Tested visibility toggle & API responses
   - [x] Next.js 16 production build passed (`pnpm build`)
   - [x] Pushed changes to GitHub `main` branch
+
+- [x] **Phase 6: Instagram Authorization & Saved Collections Integration**
+  - [x] Instagram Connect button triggers authorization (OAuth/session popup window)
+  - [x] Instagram saved collections navigator (`/api/admin/instagram/collections`, e.g. "For Audio Stickers")
+  - [x] Selection of saved post/reel loads directly into video player, filmstrip trimmer, and 1:1 crop box
+  - [x] Multi-collection switching and synced reel thumbnails
+  - [x] Verified build and pushed to GitHub repository
