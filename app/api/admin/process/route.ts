@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
     const startTime = parseFloat((formData.get("startTime") as string) || "0");
     const duration = Math.min(10, Math.max(0.5, parseFloat((formData.get("duration") as string) || "3")));
     const youtubeUrl = (formData.get("youtubeUrl") as string)?.trim();
+    const instagramFilePath = (formData.get("instagramFilePath") as string)?.trim();
     const file = formData.get("file") as File | null;
     const cropJson = formData.get("crop") as string | null;
     let crop: { x: number; y: number; size: number } | undefined;
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     }
 
     const id = `sticker_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    let sourceFilePath: string | undefined;
+    let sourceFilePath: string | undefined = instagramFilePath;
 
     // Handle uploaded file if present
     if (file && file.size > 0) {
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
       tags,
       isPublic,
       createdAt: new Date().toISOString(),
-      sourceType: youtubeUrl ? "youtube" : "upload",
+      sourceType: youtubeUrl ? "youtube" : instagramFilePath ? "upload" : "upload",
     };
 
     addSticker(newSticker);

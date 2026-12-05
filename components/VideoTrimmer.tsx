@@ -204,6 +204,35 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
   const rightPct = Math.max(0, Math.min(100, (1 - endTime / total) * 100));
   const playheadPct = Math.max(0, Math.min(100, (currentTime / total) * 100));
 
+  // Handle user manual scroll on timeline: shifts trim selection window along with scroll
+  const handleScrollWrapperScroll = () => {
+    if (activeDrag || !scrollWrapperRef.current || !containerRef.current || !duration || zoomLevel <= 1) return;
+    const scrollEl = scrollWrapperRef.current;
+    const containerW = containerRef.current.scrollWidth;
+    if (containerW <= scrollEl.clientWidth) return;
+
+    const startPx = (startTime / duration) * containerW;
+    const endPx = (endTime / duration) * containerW;
+    const winLenSec = endTime - startTime;
+
+    const viewLeft = scrollEl.scrollLeft;
+    const viewRight = viewLeft + scrollEl.clientWidth;
+    const margin = 20;
+
+    // If scrollbar moves away from crop window, reposition crop window smoothly into view
+    if (startPx < viewLeft + margin) {
+      const newStart = Math.max(0, ((viewLeft + margin) / containerW) * duration);
+      const newEnd = Math.min(duration, newStart + winLenSec);
+      onTrimChange(newStart, newEnd);
+      onSeek(newStart);
+    } else if (endPx > viewRight - margin) {
+      const newEnd = Math.min(duration, ((viewRight - margin) / containerW) * duration);
+      const newStart = Math.max(0, newEnd - winLenSec);
+      onTrimChange(newStart, newEnd);
+      onSeek(newStart);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-2 w-full select-none py-1">
       {/* Zoom Toolbar Controls */}
@@ -249,6 +278,7 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
       {/* Horizontal Scrollable Wrapper for Zooming */}
       <div
         ref={scrollWrapperRef}
+        onScroll={handleScrollWrapperScroll}
         className="w-full overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 pb-1"
       >
         {/* Filmstrip container with handles scaled by zoom level */}

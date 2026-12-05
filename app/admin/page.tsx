@@ -20,6 +20,9 @@ import {
   Film,
   Crop,
   Wand2,
+  Bookmark,
+  Camera,
+  LogIn,
 } from "lucide-react";
 import { StickerItem } from "@/types/sticker";
 import { VideoTrimmer } from "@/components/VideoTrimmer";
@@ -35,10 +38,20 @@ const PRESET_CATEGORIES = [
 ];
 
 export default function AdminPage() {
-  const [sourceMode, setSourceMode] = useState<"upload" | "youtube">("upload");
+  const [sourceMode, setSourceMode] = useState<"upload" | "youtube" | "instagram">("upload");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+
+  // Instagram connection & saved reels state
+  const [instaUsername, setInstaUsername] = useState("keerthuvishwa");
+  const [instaPassword, setInstaPassword] = useState("");
+  const [isConnectingInsta, setIsConnectingInsta] = useState(false);
+  const [instaConnected, setInstaConnected] = useState(false);
+  const [savedPosts, setSavedPosts] = useState<Array<{ shortcode: string; title: string; thumbnail: string; videoUrl?: string }>>([]);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [selectedInstaShortcode, setSelectedInstaShortcode] = useState<string | null>(null);
+  const [selectedInstaFilePath, setSelectedInstaFilePath] = useState<string | null>(null);
 
   // Time Trimmer & Crop Box
   const [startTime, setStartTime] = useState(0);
@@ -256,6 +269,85 @@ export default function AdminPage() {
     }
   };
 
+  // Connect Instagram account
+  const handleConnectInstagram = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!instaUsername.trim()) return;
+    try {
+      setIsConnectingInsta(true);
+      setErrorMsg(null);
+      const res = await fetch("/api/admin/instagram/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: instaUsername.trim(),
+          password: instaPassword.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Authentication failed");
+      setInstaConnected(true);
+      setInstaPassword("");
+      handleSyncSavedPosts();
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setIsConnectingInsta(false);
+    }
+  };
+
+  // Sync Saved Library
+  const handleSyncSavedPosts = async () => {
+    if (!instaUsername) return;
+    try {
+      setLoadingSaved(true);
+      setErrorMsg(null);
+      const res = await fetch(`/api/admin/instagram/saved?username=${encodeURIComponent(instaUsername)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to sync saved posts");
+      setSavedPosts(data.posts || []);
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setLoadingSaved(false);
+    }
+  };
+
+  // Pick a video from Instagram Saved Library into Player
+  const handleSelectSavedPost = async (post: { shortcode: string; title: string; videoUrl?: string }) => {
+    try {
+      setSelectedInstaShortcode(post.shortcode);
+      setErrorMsg(null);
+      setProcessingStatus("Downloading Instagram video stream...");
+      setIsProcessing(true);
+
+      const res = await fetch("/api/admin/instagram/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shortcode: post.shortcode, username: instaUsername }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to download post video");
+
+      setSelectedInstaFilePath(data.filePath);
+      if (post.videoUrl) {
+        setPreviewSrc(post.videoUrl);
+      } else {
+        setPreviewSrc(`/api/stickers`); // fallback
+      }
+      if (!title) {
+        setTitle(post.title.replace(/\.\.\.$/, ""));
+      }
+      setStartTime(0);
+      setEndTime(3.0);
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setIsProcessing(false);
+      setProcessingStatus("");
+    }
+  };
+
   // Process & create sticker
   const handleCreateSticker = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -279,11 +371,18 @@ export default function AdminPage() {
       return;
     }
 
+    if (sourceMode === "instagram" && !selectedInstaFilePath && !previewSrc) {
+      setErrorMsg("Please select a video from your synced Instagram saved library");
+      return;
+    }
+
     try {
       setIsProcessing(true);
       setProcessingStatus(
         sourceMode === "youtube"
           ? "Downloading YouTube section & processing via FFmpeg..."
+          : sourceMode === "instagram"
+          ? "Encoding 512x512 WebP & 48kHz Opus from Instagram Reel..."
           : "Encoding 512x512 WebP & 48kHz Opus via FFmpeg..."
       );
 
@@ -300,6 +399,8 @@ export default function AdminPage() {
         formData.append("file", file);
       } else if (sourceMode === "youtube") {
         formData.append("youtubeUrl", youtubeUrl.trim());
+      } else if (sourceMode === "instagram" && selectedInstaFilePath) {
+        formData.append("instagramFilePath", selectedInstaFilePath);
       }
 
       const res = await fetch("/api/admin/process", {
@@ -397,30 +498,42 @@ export default function AdminPage() {
         {/* Creator Panel (7 cols) */}
         <div className="lg:col-span-7 flex flex-col gap-5 bg-zinc-900/70 border border-zinc-800/80 p-5 rounded-2xl backdrop-blur-md">
           {/* Source Tabs */}
-          <div className="grid grid-cols-2 p-1 bg-zinc-950/80 rounded-xl border border-zinc-800">
+          <div className="grid grid-cols-3 p-1 bg-zinc-950/80 rounded-xl border border-zinc-800">
             <button
               type="button"
               onClick={() => setSourceMode("upload")}
-              className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition ${
                 sourceMode === "upload"
                   ? "bg-zinc-800 text-white shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <Upload size={14} />
-              <span>Local Device File</span>
+              <Upload size={13} />
+              <span>Local File</span>
             </button>
             <button
               type="button"
               onClick={() => setSourceMode("youtube")}
-              className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition ${
                 sourceMode === "youtube"
                   ? "bg-zinc-800 text-emerald-400 shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <Video size={14} />
-              <span>YouTube Video</span>
+              <Video size={13} />
+              <span>YouTube</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceMode("instagram")}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition ${
+                sourceMode === "instagram"
+                  ? "bg-zinc-800 text-pink-400 shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Camera size={13} />
+              <span>Insta Saved</span>
             </button>
           </div>
 
@@ -445,7 +558,7 @@ export default function AdminPage() {
                   <p className="text-[11px] text-zinc-500">MP4, WebM, MOV, GIF supported</p>
                 </div>
               </div>
-            ) : (
+            ) : sourceMode === "youtube" ? (
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
                   <Video size={14} className="text-red-400" />
@@ -459,10 +572,95 @@ export default function AdminPage() {
                   className="w-full px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
                 />
               </div>
+            ) : (
+              /* Instagram Saved Library Ingestion */
+              <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                  <div className="flex items-center gap-1.5">
+                    <Camera size={15} className="text-pink-400" />
+                    <span className="text-xs font-semibold text-zinc-200">
+                      Sync Instagram Saved Reels
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSyncSavedPosts}
+                    disabled={loadingSaved}
+                    className="flex items-center gap-1 text-[11px] text-pink-400 hover:text-pink-300 font-medium"
+                  >
+                    <RefreshCw size={11} className={loadingSaved ? "animate-spin" : ""} />
+                    <span>Sync Library</span>
+                  </button>
+                </div>
+
+                {/* Account / Login connection box if needed */}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={instaUsername}
+                    onChange={(e) => setInstaUsername(e.target.value)}
+                    placeholder="Instagram username"
+                    className="flex-1 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
+                  />
+                  <input
+                    type="password"
+                    value={instaPassword}
+                    onChange={(e) => setInstaPassword(e.target.value)}
+                    placeholder="Password (only to connect)"
+                    className="flex-1 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleConnectInstagram}
+                    disabled={isConnectingInsta}
+                    className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 rounded-lg text-xs font-semibold text-white flex items-center gap-1"
+                  >
+                    <LogIn size={12} />
+                    <span>{isConnectingInsta ? "Connecting..." : "Connect"}</span>
+                  </button>
+                </div>
+
+                {/* Grid of Saved Posts */}
+                {loadingSaved ? (
+                  <div className="py-8 flex items-center justify-center text-xs text-zinc-400 gap-2">
+                    <RefreshCw size={14} className="animate-spin text-pink-400" />
+                    <span>Fetching saved videos from Instagram account...</span>
+                  </div>
+                ) : savedPosts.length > 0 ? (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1">
+                    {savedPosts.map((post) => (
+                      <div
+                        key={post.shortcode}
+                        onClick={() => handleSelectSavedPost(post)}
+                        className={`relative aspect-[9/16] rounded-lg overflow-hidden border cursor-pointer group transition ${
+                          selectedInstaShortcode === post.shortcode
+                            ? "border-pink-500 ring-2 ring-pink-500/50"
+                            : "border-zinc-800 hover:border-zinc-700"
+                        }`}
+                      >
+                        <img
+                          src={post.thumbnail}
+                          alt={post.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-1">
+                          <span className="text-[9px] text-white font-medium line-clamp-1">
+                            {post.title}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-zinc-500 text-center py-4">
+                    Connect account & click Sync Library to load saved videos.
+                  </p>
+                )}
+              </div>
             )}
 
-            {/* Video Player & Interactive 1:1 Crop Box for Local Uploads */}
-            {sourceMode === "upload" && previewSrc && (
+            {/* Video Player & Interactive 1:1 Crop Box for Media (Upload or Instagram) */}
+            {previewSrc && (
               <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
                 {/* Crop & Reset Toolbar directly above video */}
                 <div className="flex items-center justify-between text-xs px-0.5">
