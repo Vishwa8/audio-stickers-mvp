@@ -975,44 +975,6 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* Trimmer inputs for YouTube mode */}
-            {sourceMode === "youtube" && (
-              <div className="grid grid-cols-2 gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-zinc-400 font-medium">Start Point (sec)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    value={startTime}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value) || 0;
-                      setStartTime(val);
-                      if (endTime <= val) setEndTime(val + 3.0);
-                    }}
-                    placeholder="e.g. 14.5"
-                    className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-zinc-400 font-medium">End Point (sec, max +10s)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min={startTime + 0.5}
-                    max={startTime + 10}
-                    value={endTime}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value) || startTime + 3;
-                      setEndTime(Math.min(startTime + 10, Math.max(startTime + 0.5, val)));
-                    }}
-                    placeholder="e.g. 17.5"
-                    className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
-                  />
-                </div>
-              </div>
-            )}
-
             {/* Metadata Section */}
             <div className="flex flex-col gap-3 pt-2 border-t border-zinc-800/80">
               <div className="flex flex-col gap-1">
