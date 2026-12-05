@@ -56,11 +56,18 @@ Extend WhatsApp Sound Stickers MVP with an in-browser Admin Studio (`/admin`) ca
 - **Source Picker**:
   - Tab 1: **Upload Media** (drag-and-drop video/mp4/gif/mov/webm).
   - Tab 2: **YouTube Link** (URL input with instant preview fetch).
+- **On-Canvas Interactive 1:1 Crop Box**:
+  - Zero-typing crop interface: removed manual numeric sliders.
+  - Hand cursor (`cursor-grab` / `cursor-grabbing`) to move the 512x512 crop framing anywhere across the video.
+  - Interactive bottom-right circular scale handle (`cursor-nwse-resize`) to size the crop box directly on the player.
+  - **Auto Center Crop Button**: Single click centers a 1:1 crop box automatically matching the video's aspect ratio.
+
 - **Visual Filmstrip Video Trimmer (`components/VideoTrimmer.tsx`)**:
+  - Positioned directly underneath the video preview.
   - Dynamically extracts video frame snapshots across the video duration into a horizontal filmstrip.
   - Zero-typing UI: Draggable white left/right pill handles to pull start and end boundaries directly.
-  - Draggable selection window: Grab the center of the frame to slide the chosen time slice along the timeline.
-  - **Timeline Zoom Engine (1x - 4x & Fit)**: Zoom buttons stretch timeline canvas up to 400% width with smooth horizontal scrolling, enabling sub-second frame-accurate drag trimming even on long videos.
+  - Draggable selection window with window-level pointer event listeners (no slipping during fast cursor movement).
+  - **Timeline Zoom Engine (1x up to 16x & Fit)**: Expands timeline canvas up to 1600% with smooth horizontal scrolling for microsecond-accurate drag trimming on long videos.
   - Live emerald playhead indicator showing real-time playback position.
   - Enforces minimum 0.5s duration and maximum 10s sticker duration limits automatically.
 - **Sticker Metadata Form**:

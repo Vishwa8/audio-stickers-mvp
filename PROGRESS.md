@@ -18,9 +18,9 @@
 
 - [x] **Phase 3: Admin Studio Interface (`/admin`)**
   - [x] Source selection: Local File Upload & YouTube Link tabs
-  - [x] Interactive visual filmstrip trimmer (zero-typing drag handles & sliding window)
-  - [x] Multi-level timeline zoom controls (1x, 2x, 3x, 4x, Fit) for frame-accurate drag picking
-  - [x] Real-time 1:1 visual crop box overlay with X, Y, and Size controls
+  - [x] Interactive visual filmstrip trimmer directly underneath video player (zero-typing drag handles & sliding window)
+  - [x] High-precision timeline zoom engine (1x up to 16x & Fit) with global window pointer capture
+  - [x] Fully on-canvas interactive 1:1 crop box: hand grab drag + corner scale dot + Auto Center Crop button (removed value inputs)
   - [x] Metadata form: Title, Category selector / custom category, Tags, Public toggle
   - [x] Processing indicator & live test preview before finalizing
   - [x] Admin sticker inventory list with toggle visibility and delete action

@@ -18,6 +18,8 @@ import {
   RefreshCw,
   Sliders,
   Film,
+  Crop,
+  Wand2,
 } from "lucide-react";
 import { StickerItem } from "@/types/sticker";
 import { VideoTrimmer } from "@/components/VideoTrimmer";
@@ -50,51 +52,114 @@ export default function AdminPage() {
   // Interactive 1:1 Crop Box state (percentage: 0 - 100)
   const [crop, setCrop] = useState({ x: 25, y: 0, size: 70 });
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
-  const cropDragStart = useRef<{ clientX: number; clientY: number; cropX: number; cropY: number }>({
+  const [isResizingCrop, setIsResizingCrop] = useState(false);
+  const cropDragStart = useRef<{ clientX: number; clientY: number; cropX: number; cropY: number; cropSize: number }>({
     clientX: 0,
     clientY: 0,
     cropX: 25,
     cropY: 0,
+    cropSize: 70,
   });
   const cropContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-Crop: Centers a square 1:1 crop box perfectly in the video container
+  const handleAutoCrop = () => {
+    if (!cropContainerRef.current) {
+      setCrop({ x: 25, y: 15, size: 70 });
+      return;
+    }
+    const rect = cropContainerRef.current.getBoundingClientRect();
+    const aspect = rect.width / rect.height; // e.g. 16:9 = 1.77
+    if (aspect >= 1) {
+      // Landscape video: height is smaller, match size to height
+      const targetSize = 85;
+      const targetX = Math.round((100 - targetSize) / 2);
+      const targetY = Math.round((100 - targetSize) / 2);
+      setCrop({ x: targetX, y: targetY, size: targetSize });
+    } else {
+      // Portrait video: width is smaller
+      const targetSize = 85;
+      const targetX = Math.round((100 - targetSize) / 2);
+      const targetY = Math.round((100 - targetSize) / 2);
+      setCrop({ x: targetX, y: targetY, size: targetSize });
+    }
+  };
+
+  // Window pointer listeners for crop box drag and resize corner
+  useEffect(() => {
+    if (!isDraggingCrop && !isResizingCrop) return;
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!cropContainerRef.current) return;
+      const rect = cropContainerRef.current.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      if (isDraggingCrop) {
+        const deltaXPct = ((e.clientX - cropDragStart.current.clientX) / rect.width) * 100;
+        const deltaYPct = ((e.clientY - cropDragStart.current.clientY) / rect.height) * 100;
+
+        const newX = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropX + deltaXPct));
+        const newY = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropY + deltaYPct));
+
+        setCrop((prev) => ({
+          ...prev,
+          x: Math.round(newX),
+          y: Math.round(newY),
+        }));
+      } else if (isResizingCrop) {
+        const deltaXPct = ((e.clientX - cropDragStart.current.clientX) / rect.width) * 100;
+        let newSize = Math.max(25, Math.min(95, cropDragStart.current.cropSize + deltaXPct));
+        if (crop.x + newSize > 100) newSize = 100 - crop.x;
+        if (crop.y + newSize > 100) newSize = 100 - crop.y;
+
+        setCrop((prev) => ({
+          ...prev,
+          size: Math.round(newSize),
+        }));
+      }
+    };
+
+    const onPointerUp = () => {
+      setIsDraggingCrop(false);
+      setIsResizingCrop(false);
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [isDraggingCrop, isResizingCrop, crop.x, crop.y, crop.size]);
 
   // Drag crop box with hand cursor
   const handleCropPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
     setIsDraggingCrop(true);
     cropDragStart.current = {
       clientX: e.clientX,
       clientY: e.clientY,
       cropX: crop.x,
       cropY: crop.y,
+      cropSize: crop.size,
     };
   };
 
-  const handleCropPointerMove = (e: React.PointerEvent) => {
-    if (!isDraggingCrop || !cropContainerRef.current) return;
-    const rect = cropContainerRef.current.getBoundingClientRect();
-    const deltaXPct = ((e.clientX - cropDragStart.current.clientX) / rect.width) * 100;
-    const deltaYPct = ((e.clientY - cropDragStart.current.clientY) / rect.height) * 100;
-
-    const newX = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropX + deltaXPct));
-    const newY = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropY + deltaYPct));
-
-    setCrop((prev) => ({
-      ...prev,
-      x: Math.round(newX),
-      y: Math.round(newY),
-    }));
-  };
-
-  const handleCropPointerUp = (e: React.PointerEvent) => {
-    if (isDraggingCrop) {
-      try {
-        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-      } catch {}
-      setIsDraggingCrop(false);
-    }
+  const handleResizePointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizingCrop(true);
+    cropDragStart.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      cropX: crop.x,
+      cropY: crop.y,
+      cropSize: crop.size,
+    };
   };
 
   // Metadata
@@ -399,6 +464,23 @@ export default function AdminPage() {
             {/* Video Player & Interactive 1:1 Crop Box for Local Uploads */}
             {sourceMode === "upload" && previewSrc && (
               <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+                {/* Crop & Reset Toolbar directly above video */}
+                <div className="flex items-center justify-between text-xs px-0.5">
+                  <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
+                    <Crop size={14} className="text-emerald-400" />
+                    <span>Square Crop (512×512)</span>
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={handleAutoCrop}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 text-xs font-semibold transition active:scale-95"
+                  >
+                    <Wand2 size={12} />
+                    <span>Auto Center Crop</span>
+                  </button>
+                </div>
+
                 <div
                   ref={cropContainerRef}
                   className="relative aspect-video w-full rounded-lg overflow-hidden bg-black flex items-center justify-center select-none"
@@ -416,7 +498,7 @@ export default function AdminPage() {
                   {/* Dark backdrop overlay outside crop */}
                   <div className="absolute inset-0 bg-black/40 pointer-events-none" />
 
-                  {/* 1:1 Square Crop Box Overlay with Hand-like Drag Cursor */}
+                  {/* 1:1 Square Crop Box Overlay with Hand-like Drag Cursor & Corner Resizer */}
                   <div
                     style={{
                       left: `${crop.x}%`,
@@ -425,9 +507,6 @@ export default function AdminPage() {
                       aspectRatio: "1 / 1",
                     }}
                     onPointerDown={handleCropPointerDown}
-                    onPointerMove={handleCropPointerMove}
-                    onPointerUp={handleCropPointerUp}
-                    onPointerCancel={handleCropPointerUp}
                     className={`absolute border-2 border-emerald-400 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.3)] rounded-lg flex items-center justify-center transition-shadow touch-none select-none z-20 ${
                       isDraggingCrop ? "cursor-grabbing ring-2 ring-emerald-300" : "cursor-grab"
                     }`}
@@ -435,9 +514,19 @@ export default function AdminPage() {
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/80 text-emerald-300 border border-emerald-500/40 pointer-events-none shadow flex items-center gap-1">
                       <span>512×512</span>
                       <span className="text-[9px] text-zinc-400 font-normal">
-                        ({isDraggingCrop ? "Dragging" : "Drag hand to position"})
+                        ({isDraggingCrop ? "Moving" : "Drag hand to position"})
                       </span>
                     </span>
+
+                    {/* Bottom-right interactive corner scale handle */}
+                    <div
+                      onPointerDown={handleResizePointerDown}
+                      title="Drag to resize crop box"
+                      className="absolute -bottom-1.5 -right-1.5 w-5 h-5 bg-emerald-400 hover:bg-white rounded-full border-2 border-black shadow-lg cursor-nwse-resize z-30 flex items-center justify-center active:scale-110 transition-transform"
+                    >
+                      <span className="w-1.5 h-1.5 bg-black rounded-full" />
+                    </div>
+
                     {/* Crop guide crosshairs */}
                     <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
                       <div className="border-r border-b border-emerald-400/20" />
@@ -453,51 +542,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Crop Box Position & Size Sliders */}
-                <div className="grid grid-cols-3 gap-2 bg-zinc-900/50 p-2.5 rounded-lg border border-zinc-800 text-[11px]">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-zinc-400">Crop X ({crop.x}%):</span>
-                    <input
-                      type="range"
-                      min="0"
-                      max={100 - crop.size}
-                      value={crop.x}
-                      onChange={(e) => setCrop({ ...crop, x: parseInt(e.target.value) })}
-                      className="accent-emerald-500 h-1 bg-zinc-800 rounded"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-zinc-400">Crop Y ({crop.y}%):</span>
-                    <input
-                      type="range"
-                      min="0"
-                      max={100 - crop.size}
-                      value={crop.y}
-                      onChange={(e) => setCrop({ ...crop, y: parseInt(e.target.value) })}
-                      className="accent-emerald-500 h-1 bg-zinc-800 rounded"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-zinc-400">Crop Size ({crop.size}%):</span>
-                    <input
-                      type="range"
-                      min="30"
-                      max="90"
-                      value={crop.size}
-                      onChange={(e) => {
-                        const newSize = parseInt(e.target.value);
-                        setCrop({
-                          size: newSize,
-                          x: Math.min(crop.x, 100 - newSize),
-                          y: Math.min(crop.y, 100 - newSize),
-                        });
-                      }}
-                      className="accent-emerald-500 h-1 bg-zinc-800 rounded"
-                    />
-                  </div>
-                </div>
-
-                {/* Instagram-Style Filmstrip Trimmer (Zero-Typing Visual Cut) */}
+                {/* Video Trimmer directly underneath Video Player */}
                 <div className="flex flex-col gap-2 pt-1 border-t border-zinc-800/80">
                   <div className="flex items-center justify-between text-xs px-0.5">
                     <span className="text-zinc-300 font-semibold flex items-center gap-1.5">

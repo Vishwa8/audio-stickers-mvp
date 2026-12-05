@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState, useEffect, useCallback } from "react";
-import { ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 
 interface VideoTrimmerProps {
   videoSrc: string;
@@ -34,7 +34,7 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
   const dragStartX = useRef<number>(0);
   const dragStartTimes = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
-  // Zoom level state: 1x (fits 100%), 2x (200%), 3x (300%), 4x (400%)
+  // Zoom level state: 1x, 2x, 4x, 8x, 16x (expanded zoom)
   const [zoomLevel, setZoomLevel] = useState<number>(1);
 
   // Generate thumbnail filmstrip from video element
@@ -42,7 +42,7 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
     if (!videoSrc || !duration || duration <= 0) return;
 
     let isMounted = true;
-    const count = 16;
+    const count = Math.min(32, Math.max(12, Math.round(duration * 2)));
     const thumbs: string[] = [];
     const hiddenVideo = document.createElement("video");
     hiddenVideo.src = videoSrc;
@@ -51,8 +51,8 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
     hiddenVideo.preload = "auto";
 
     const canvas = document.createElement("canvas");
-    canvas.width = 80;
-    canvas.height = 80;
+    canvas.width = 100;
+    canvas.height = 100;
     const ctx = canvas.getContext("2d");
 
     let currentThumbIdx = 0;
@@ -85,22 +85,16 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
     };
   }, [videoSrc, duration]);
 
-  // Handle Drag Start
-  const handlePointerDown = (type: "left" | "right" | "window", e: React.PointerEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    setActiveDrag(type);
-    dragStartX.current = e.clientX;
-    dragStartTimes.current = { start: startTime, end: endTime };
-  };
+  // Global window pointer listeners to prevent drag loss outside container
+  useEffect(() => {
+    if (!activeDrag) return;
 
-  // Handle Pointer Move
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      if (!activeDrag || !containerRef.current || !duration) return;
+    const onPointerMove = (e: PointerEvent) => {
+      if (!containerRef.current || !duration) return;
 
       const rect = containerRef.current.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
       const deltaPx = e.clientX - dragStartX.current;
       const deltaSec = (deltaPx / rect.width) * duration;
 
@@ -138,42 +132,32 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
         onTrimChange(newStart, newEnd);
         onSeek(newStart);
       }
-    },
-    [activeDrag, duration, minDuration, maxDuration, onTrimChange, onSeek]
-  );
+    };
 
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (activeDrag) {
-      try {
-        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-      } catch {}
+    const onPointerUp = () => {
       setActiveDrag(null);
-    }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [activeDrag, duration, minDuration, maxDuration, onTrimChange, onSeek]);
+
+  const handlePointerDown = (type: "left" | "right" | "window", e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActiveDrag(type);
+    dragStartX.current = e.clientX;
+    dragStartTimes.current = { start: startTime, end: endTime };
   };
 
-  // Auto-scroll timeline to keep active drag window visible when zoomed
-  useEffect(() => {
-    if (zoomLevel > 1 && scrollWrapperRef.current && containerRef.current && duration) {
-      const scrollEl = scrollWrapperRef.current;
-      const containerW = containerRef.current.scrollWidth;
-      const startPx = (startTime / duration) * containerW;
-      const endPx = (endTime / duration) * containerW;
-      const midPx = (startPx + endPx) / 2;
-
-      // Center around current selection if out of bounds
-      const viewLeft = scrollEl.scrollLeft;
-      const viewRight = viewLeft + scrollEl.clientWidth;
-
-      if (midPx < viewLeft + 40 || midPx > viewRight - 40) {
-        scrollEl.scrollTo({
-          left: Math.max(0, midPx - scrollEl.clientWidth / 2),
-          behavior: "smooth",
-        });
-      }
-    }
-  }, [zoomLevel, startTime, endTime, duration]);
-
-  // Convert seconds to percentage
+  // Convert seconds to percentage relative to total duration
   const total = Math.max(duration, 0.1);
   const leftPct = Math.max(0, Math.min(100, (startTime / total) * 100));
   const rightPct = Math.max(0, Math.min(100, (1 - endTime / total) * 100));
@@ -190,11 +174,11 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
           </span>
         </span>
 
-        {/* Zoom In / Out Buttons */}
+        {/* Zoom In / Out Buttons up to 16x */}
         <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-0.5 rounded-lg">
           <button
             type="button"
-            onClick={() => setZoomLevel((z) => Math.max(1, z - 1))}
+            onClick={() => setZoomLevel((z) => Math.max(1, z > 4 ? z - 4 : z > 2 ? z - 2 : z - 1))}
             disabled={zoomLevel <= 1}
             title="Zoom Out"
             className="p-1 rounded text-zinc-400 hover:text-white disabled:opacity-30 disabled:hover:text-zinc-400 transition"
@@ -211,8 +195,8 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setZoomLevel((z) => Math.min(4, z + 1))}
-            disabled={zoomLevel >= 4}
+            onClick={() => setZoomLevel((z) => Math.min(16, z < 2 ? 2 : z < 4 ? 4 : z < 8 ? 8 : 16))}
+            disabled={zoomLevel >= 16}
             title="Zoom In"
             className="p-1 rounded text-zinc-400 hover:text-white disabled:opacity-30 disabled:hover:text-zinc-400 transition"
           >
@@ -224,26 +208,23 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
       {/* Horizontal Scrollable Wrapper for Zooming */}
       <div
         ref={scrollWrapperRef}
-        className="w-full overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 pb-1 scrollbar-thin"
+        className="w-full overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 pb-1"
       >
-        {/* Filmstrip container with Instagram handles scaled by zoom level */}
+        {/* Filmstrip container with handles scaled by zoom level */}
         <div
           ref={containerRef}
           style={{ width: `${zoomLevel * 100}%`, minWidth: "100%" }}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          className="relative h-16 rounded-xl overflow-hidden bg-zinc-950 flex items-stretch cursor-pointer select-none touch-none"
+          className="relative h-16 rounded-xl overflow-hidden bg-zinc-950 flex items-stretch select-none"
         >
           {/* Filmstrip frame background */}
-          <div className="absolute inset-0 flex items-stretch">
+          <div className="absolute inset-0 flex items-stretch pointer-events-none">
             {thumbnails.length > 0 ? (
               thumbnails.map((src, i) => (
                 <img
                   key={i}
                   src={src}
                   alt="thumb"
-                  className="flex-1 h-full object-cover pointer-events-none opacity-80"
+                  className="flex-1 h-full object-cover opacity-80 pointer-events-none"
                 />
               ))
             ) : (
@@ -256,42 +237,47 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
           {/* Dimmed left overlay (outside crop) */}
           <div
             style={{ width: `${leftPct}%` }}
-            className="absolute left-0 top-0 bottom-0 bg-black/75 z-10 pointer-events-none transition-all duration-75"
+            className="absolute left-0 top-0 bottom-0 bg-black/75 z-10 pointer-events-none"
           />
 
           {/* Dimmed right overlay (outside crop) */}
           <div
             style={{ width: `${rightPct}%` }}
-            className="absolute right-0 top-0 bottom-0 bg-black/75 z-10 pointer-events-none transition-all duration-75"
+            className="absolute right-0 top-0 bottom-0 bg-black/75 z-10 pointer-events-none"
           />
 
-          {/* Active Selected Trim Window (Instagram Yellow/White Frame) */}
+          {/* Active Selected Trim Window (White Frame with Grab Cursor) */}
           <div
             style={{ left: `${leftPct}%`, right: `${rightPct}%` }}
             onPointerDown={(e) => handlePointerDown("window", e)}
-            className="absolute top-0 bottom-0 border-y-[3px] border-white z-20 cursor-grab active:cursor-grabbing flex items-center justify-between"
+            className={`absolute top-0 bottom-0 border-y-[3px] border-white z-20 flex items-center justify-between ${
+              activeDrag === "window" ? "cursor-grabbing" : "cursor-grab"
+            }`}
           >
-            {/* Top/Bottom highlight lines */}
-            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_12px_rgba(255,255,255,0.15)]" />
+            {/* Center grab area */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/70 text-white/90 shadow">
+                Drag Segment
+              </span>
+            </div>
 
             {/* Left Pill Handle */}
             <div
               onPointerDown={(e) => handlePointerDown("left", e)}
-              className="relative -ml-[1px] w-6 h-full bg-white rounded-l-md flex items-center justify-center cursor-ew-resize active:scale-95 shadow-lg z-30"
+              className="relative -ml-[2px] w-6 h-full bg-white rounded-l-md flex items-center justify-center cursor-ew-resize active:scale-95 shadow-xl z-30 touch-none"
             >
-              {/* White pill center grip lines */}
-              <div className="flex flex-col gap-1 items-center">
-                <span className="w-1 h-3.5 bg-zinc-700 rounded-full" />
+              <div className="flex flex-col gap-1 items-center pointer-events-none">
+                <span className="w-1 h-3.5 bg-zinc-800 rounded-full" />
               </div>
             </div>
 
             {/* Right Pill Handle */}
             <div
               onPointerDown={(e) => handlePointerDown("right", e)}
-              className="relative -mr-[1px] w-6 h-full bg-white rounded-r-md flex items-center justify-center cursor-ew-resize active:scale-95 shadow-lg z-30"
+              className="relative -mr-[2px] w-6 h-full bg-white rounded-r-md flex items-center justify-center cursor-ew-resize active:scale-95 shadow-xl z-30 touch-none"
             >
-              <div className="flex flex-col gap-1 items-center">
-                <span className="w-1 h-3.5 bg-zinc-700 rounded-full" />
+              <div className="flex flex-col gap-1 items-center pointer-events-none">
+                <span className="w-1 h-3.5 bg-zinc-800 rounded-full" />
               </div>
             </div>
           </div>
