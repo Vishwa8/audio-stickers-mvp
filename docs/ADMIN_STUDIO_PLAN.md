@@ -67,6 +67,7 @@ Extend WhatsApp Sound Stickers MVP with an in-browser Admin Studio (`/admin`) ca
   - Dynamically extracts video frame snapshots across the video duration into a horizontal filmstrip.
   - Zero-typing UI: Draggable white left/right pill handles to pull start and end boundaries directly.
   - Draggable selection window with window-level pointer event listeners (no slipping during fast cursor movement).
+  - **Dynamic Viewport Auto-Scroll**: Timeline scrollbar continuously tracks dragging handles and window bounds, keeping the crop selection window centered and completely inside the visible viewport at all times.
   - **Timeline Zoom Engine (1x up to 16x & Fit)**: Expands timeline canvas up to 1600% with smooth horizontal scrolling for microsecond-accurate drag trimming on long videos.
   - Live emerald playhead indicator showing real-time playback position.
   - Enforces minimum 0.5s duration and maximum 10s sticker duration limits automatically.

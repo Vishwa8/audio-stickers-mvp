@@ -20,6 +20,7 @@
   - [x] Source selection: Local File Upload & YouTube Link tabs
   - [x] Interactive visual filmstrip trimmer directly underneath video player (zero-typing drag handles & sliding window)
   - [x] High-precision timeline zoom engine (1x up to 16x & Fit) with global window pointer capture
+  - [x] Auto-scrolling timeline: viewport dynamically tracks trim box during dragging and keeps it in view
   - [x] Fully on-canvas interactive 1:1 crop box: hand grab drag + corner scale dot + Auto Center Crop button (removed value inputs)
   - [x] Metadata form: Title, Category selector / custom category, Tags, Public toggle
   - [x] Processing indicator & live test preview before finalizing

@@ -85,6 +85,34 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
     };
   }, [videoSrc, duration]);
 
+  // Auto-scroll timeline to follow the active crop box during drag & zoom
+  const keepCropInView = useCallback((start: number, end: number, smooth: boolean = false) => {
+    if (!scrollWrapperRef.current || !containerRef.current || !duration) return;
+    const scrollEl = scrollWrapperRef.current;
+    const containerW = containerRef.current.scrollWidth;
+
+    const startPx = (start / duration) * containerW;
+    const endPx = (end / duration) * containerW;
+    const midPx = (startPx + endPx) / 2;
+
+    const viewLeft = scrollEl.scrollLeft;
+    const viewRight = viewLeft + scrollEl.clientWidth;
+    const margin = 30; // buffer edge margin
+
+    // If active box is near or past scroll boundaries, shift viewport immediately
+    if (startPx < viewLeft + margin) {
+      scrollEl.scrollTo({
+        left: Math.max(0, startPx - margin),
+        behavior: smooth ? "smooth" : "auto",
+      });
+    } else if (endPx > viewRight - margin) {
+      scrollEl.scrollTo({
+        left: Math.min(containerW - scrollEl.clientWidth, endPx - scrollEl.clientWidth + margin),
+        behavior: smooth ? "smooth" : "auto",
+      });
+    }
+  }, [duration]);
+
   // Global window pointer listeners to prevent drag loss outside container
   useEffect(() => {
     if (!activeDrag) return;
@@ -102,35 +130,41 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
       const origEnd = dragStartTimes.current.end;
       const winLen = origEnd - origStart;
 
-      if (activeDrag === "left") {
-        let newStart = origStart + deltaSec;
-        newStart = Math.max(0, Math.min(newStart, origEnd - minDuration));
-        if (origEnd - newStart > maxDuration) {
-          newStart = origEnd - maxDuration;
-        }
-        onTrimChange(newStart, origEnd);
-        onSeek(newStart);
-      } else if (activeDrag === "right") {
-        let newEnd = origEnd + deltaSec;
-        newEnd = Math.min(duration, Math.max(newEnd, origStart + minDuration));
-        if (newEnd - origStart > maxDuration) {
-          newEnd = origStart + maxDuration;
-        }
-        onTrimChange(origStart, newEnd);
-        onSeek(newEnd);
-      } else if (activeDrag === "window") {
-        let newStart = origStart + deltaSec;
-        let newEnd = origEnd + deltaSec;
+      let nextStart = origStart;
+      let nextEnd = origEnd;
 
-        if (newStart < 0) {
-          newStart = 0;
-          newEnd = winLen;
-        } else if (newEnd > duration) {
-          newEnd = duration;
-          newStart = duration - winLen;
+      if (activeDrag === "left") {
+        nextStart = origStart + deltaSec;
+        nextStart = Math.max(0, Math.min(nextStart, origEnd - minDuration));
+        if (origEnd - nextStart > maxDuration) {
+          nextStart = origEnd - maxDuration;
         }
-        onTrimChange(newStart, newEnd);
-        onSeek(newStart);
+        onTrimChange(nextStart, origEnd);
+        onSeek(nextStart);
+        keepCropInView(nextStart, origEnd, false);
+      } else if (activeDrag === "right") {
+        nextEnd = origEnd + deltaSec;
+        nextEnd = Math.min(duration, Math.max(nextEnd, origStart + minDuration));
+        if (nextEnd - origStart > maxDuration) {
+          nextEnd = origStart + maxDuration;
+        }
+        onTrimChange(origStart, nextEnd);
+        onSeek(nextEnd);
+        keepCropInView(origStart, nextEnd, false);
+      } else if (activeDrag === "window") {
+        nextStart = origStart + deltaSec;
+        nextEnd = origEnd + deltaSec;
+
+        if (nextStart < 0) {
+          nextStart = 0;
+          nextEnd = winLen;
+        } else if (nextEnd > duration) {
+          nextEnd = duration;
+          nextStart = duration - winLen;
+        }
+        onTrimChange(nextStart, nextEnd);
+        onSeek(nextStart);
+        keepCropInView(nextStart, nextEnd, false);
       }
     };
 
@@ -147,7 +181,14 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [activeDrag, duration, minDuration, maxDuration, onTrimChange, onSeek]);
+  }, [activeDrag, duration, minDuration, maxDuration, onTrimChange, onSeek, keepCropInView]);
+
+  // Keep crop box centered whenever zoom level changes
+  useEffect(() => {
+    if (zoomLevel > 1) {
+      keepCropInView(startTime, endTime, true);
+    }
+  }, [zoomLevel, keepCropInView, startTime, endTime]);
 
   const handlePointerDown = (type: "left" | "right" | "window", e: React.PointerEvent) => {
     e.preventDefault();
