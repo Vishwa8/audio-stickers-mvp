@@ -59,8 +59,8 @@ Extend WhatsApp Sound Stickers MVP with an in-browser Admin Studio (`/admin`) ca
 - **Trimmer & 1:1 Live Crop Box**:
   - Interactive HTML5 video player with live 1:1 emerald square crop guide overlaid on the video canvas.
   - Interactive Crop X, Crop Y, and Crop Size range sliders to position sticker framing directly.
-  - Start time scrubber & duration slider (0.5s to 10s max for WhatsApp audio stickers).
-  - "Preview Segment" button to loop the exact trimmed cut.
+  - **Start Time — End Time Timeline Scrubber**: Interactive dual-point timeline window (`startTime` and `endTime`) with visual range track highlight, automatically calculating duration (capped at 10s).
+  - "Preview Cut Segment" button to loop the exact trimmed cut.
 - **Sticker Metadata Form**:
   - Title / Punchline name.
   - Category dropdown (Vadivelu, Goundamani, Akurana Force, Pop Viral, Reactions, or + Add Custom).

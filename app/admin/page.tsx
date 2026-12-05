@@ -39,9 +39,11 @@ export default function AdminPage() {
 
   // Time Trimmer & Crop Box
   const [startTime, setStartTime] = useState(0);
-  const [duration, setDuration] = useState(3.0);
+  const [endTime, setEndTime] = useState(3.0);
   const [videoDuration, setVideoDuration] = useState(10);
   const [isPlayingSegment, setIsPlayingSegment] = useState(false);
+
+  const duration = Math.max(0.5, Math.min(10, endTime - startTime));
 
   // Interactive 1:1 Crop Box state (percentage: 0 - 100)
   const [crop, setCrop] = useState({ x: 25, y: 0, size: 70 });
@@ -95,6 +97,7 @@ export default function AdminPage() {
       const url = URL.createObjectURL(selected);
       setPreviewSrc(url);
       setStartTime(0);
+      setEndTime(Math.min(3.0, 10));
       setIsPlayingSegment(false);
       if (!title) {
         setTitle(selected.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "));
@@ -107,7 +110,9 @@ export default function AdminPage() {
     if (videoRef.current) {
       const dur = videoRef.current.duration;
       if (!isNaN(dur) && isFinite(dur)) {
-        setVideoDuration(Math.min(dur, 600)); // cap at 10m
+        const capped = Math.min(dur, 600);
+        setVideoDuration(capped);
+        setEndTime(Math.min(capped, Math.max(0.5, startTime + 3.0)));
       }
     }
   };
@@ -121,7 +126,7 @@ export default function AdminPage() {
 
     const checkTime = () => {
       if (!videoRef.current) return;
-      if (videoRef.current.currentTime >= startTime + duration) {
+      if (videoRef.current.currentTime >= endTime) {
         videoRef.current.pause();
         setIsPlayingSegment(false);
         videoRef.current.currentTime = startTime;
@@ -434,48 +439,78 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Scrubber Controls */}
-                <div className="flex flex-col gap-2.5 pt-1">
+                {/* Scrubber & Dual Range (Start - End) Time Trimmer */}
+                <div className="flex flex-col gap-3 pt-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-400 font-medium flex items-center gap-1.5">
+                    <span className="text-zinc-300 font-medium flex items-center gap-1.5">
                       <Scissors size={13} className="text-emerald-400" />
-                      Start Time:{" "}
-                      <span className="text-white font-mono">{startTime.toFixed(1)}s</span>
+                      Cut Range:{" "}
+                      <span className="text-emerald-400 font-mono font-bold">
+                        {startTime.toFixed(1)}s — {endTime.toFixed(1)}s
+                      </span>
                     </span>
                     <span className="text-zinc-400 font-medium flex items-center gap-1.5">
                       <Sliders size={13} className="text-emerald-400" />
-                      Duration:{" "}
-                      <span className="text-white font-mono">{duration.toFixed(1)}s</span>
+                      Clip Length:{" "}
+                      <span className="text-white font-mono font-bold">{duration.toFixed(1)}s</span>
                     </span>
                   </div>
 
-                  {/* Start time slider */}
-                  <input
-                    type="range"
-                    min="0"
-                    max={Math.max(0, videoDuration - duration)}
-                    step="0.1"
-                    value={startTime}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      setStartTime(val);
-                      if (videoRef.current) videoRef.current.currentTime = val;
-                    }}
-                    className="w-full accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
-                  />
-
-                  {/* Duration slider */}
-                  <div className="flex items-center gap-3">
-                    <span className="text-[11px] text-zinc-500">Duration (0.5s - 10s):</span>
-                    <input
-                      type="range"
-                      min="0.5"
-                      max="10.0"
-                      step="0.5"
-                      value={duration}
-                      onChange={(e) => setDuration(parseFloat(e.target.value))}
-                      className="flex-1 accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
+                  {/* Dual scrubber track visualizing the selected window */}
+                  <div className="relative w-full h-8 flex items-center">
+                    <div className="absolute inset-x-0 h-2 bg-zinc-800 rounded-full" />
+                    {/* Active highlighted window */}
+                    <div
+                      className="absolute h-2 bg-emerald-500 rounded-full"
+                      style={{
+                        left: `${(startTime / (videoDuration || 1)) * 100}%`,
+                        width: `${((endTime - startTime) / (videoDuration || 1)) * 100}%`,
+                      }}
                     />
+                  </div>
+
+                  {/* Sliders for Start Time and End Time */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] text-zinc-400">
+                        Start Point: <strong className="text-white">{startTime.toFixed(1)}s</strong>
+                      </span>
+                      <input
+                        type="range"
+                        min="0"
+                        max={Math.max(0, endTime - 0.5)}
+                        step="0.1"
+                        value={startTime}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          setStartTime(val);
+                          if (endTime - val > 10) {
+                            setEndTime(val + 10);
+                          }
+                          if (videoRef.current) videoRef.current.currentTime = val;
+                        }}
+                        className="w-full accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] text-zinc-400">
+                        End Point: <strong className="text-white">{endTime.toFixed(1)}s</strong>
+                      </span>
+                      <input
+                        type="range"
+                        min={startTime + 0.5}
+                        max={Math.min(videoDuration, startTime + 10.0)}
+                        step="0.1"
+                        value={endTime}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          setEndTime(val);
+                          if (videoRef.current) videoRef.current.currentTime = val;
+                        }}
+                        className="w-full accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
                   </div>
 
                   {/* Test play button */}
@@ -485,7 +520,7 @@ export default function AdminPage() {
                     className="mt-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-emerald-400 transition"
                   >
                     {isPlayingSegment ? <Pause size={14} /> : <Play size={14} />}
-                    <span>{isPlayingSegment ? "Stop Segment" : "Preview Segment"}</span>
+                    <span>{isPlayingSegment ? "Stop Segment" : "Preview Cut Segment"}</span>
                   </button>
                 </div>
               </div>
@@ -495,27 +530,34 @@ export default function AdminPage() {
             {sourceMode === "youtube" && (
               <div className="grid grid-cols-2 gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-zinc-400 font-medium">Start Time (sec)</label>
+                  <label className="text-[11px] text-zinc-400 font-medium">Start Point (sec)</label>
                   <input
                     type="number"
                     step="0.1"
                     min="0"
                     value={startTime}
-                    onChange={(e) => setStartTime(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value) || 0;
+                      setStartTime(val);
+                      if (endTime <= val) setEndTime(val + 3.0);
+                    }}
                     placeholder="e.g. 14.5"
                     className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-zinc-400 font-medium">Duration (max 10s)</label>
+                  <label className="text-[11px] text-zinc-400 font-medium">End Point (sec, max +10s)</label>
                   <input
                     type="number"
-                    step="0.5"
-                    min="0.5"
-                    max="10"
-                    value={duration}
-                    onChange={(e) => setDuration(parseFloat(e.target.value) || 3)}
-                    placeholder="e.g. 3.0"
+                    step="0.1"
+                    min={startTime + 0.5}
+                    max={startTime + 10}
+                    value={endTime}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value) || startTime + 3;
+                      setEndTime(Math.min(startTime + 10, Math.max(startTime + 0.5, val)));
+                    }}
+                    placeholder="e.g. 17.5"
                     className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
                   />
                 </div>
