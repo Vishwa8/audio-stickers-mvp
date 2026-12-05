@@ -50,7 +50,52 @@ export default function AdminPage() {
   // Interactive 1:1 Crop Box state (percentage: 0 - 100)
   const [crop, setCrop] = useState({ x: 25, y: 0, size: 70 });
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
+  const cropDragStart = useRef<{ clientX: number; clientY: number; cropX: number; cropY: number }>({
+    clientX: 0,
+    clientY: 0,
+    cropX: 25,
+    cropY: 0,
+  });
   const cropContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Drag crop box with hand cursor
+  const handleCropPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    setIsDraggingCrop(true);
+    cropDragStart.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      cropX: crop.x,
+      cropY: crop.y,
+    };
+  };
+
+  const handleCropPointerMove = (e: React.PointerEvent) => {
+    if (!isDraggingCrop || !cropContainerRef.current) return;
+    const rect = cropContainerRef.current.getBoundingClientRect();
+    const deltaXPct = ((e.clientX - cropDragStart.current.clientX) / rect.width) * 100;
+    const deltaYPct = ((e.clientY - cropDragStart.current.clientY) / rect.height) * 100;
+
+    const newX = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropX + deltaXPct));
+    const newY = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropY + deltaYPct));
+
+    setCrop((prev) => ({
+      ...prev,
+      x: Math.round(newX),
+      y: Math.round(newY),
+    }));
+  };
+
+  const handleCropPointerUp = (e: React.PointerEvent) => {
+    if (isDraggingCrop) {
+      try {
+        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {}
+      setIsDraggingCrop(false);
+    }
+  };
 
   // Metadata
   const [title, setTitle] = useState("");
@@ -371,7 +416,7 @@ export default function AdminPage() {
                   {/* Dark backdrop overlay outside crop */}
                   <div className="absolute inset-0 bg-black/40 pointer-events-none" />
 
-                  {/* 1:1 Square Crop Box Overlay */}
+                  {/* 1:1 Square Crop Box Overlay with Hand-like Drag Cursor */}
                   <div
                     style={{
                       left: `${crop.x}%`,
@@ -379,11 +424,19 @@ export default function AdminPage() {
                       width: `${crop.size}%`,
                       aspectRatio: "1 / 1",
                     }}
-                    onMouseDown={() => setIsDraggingCrop(true)}
-                    className="absolute border-2 border-emerald-400 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.3)] rounded-lg cursor-move flex items-center justify-center transition-shadow group/crop"
+                    onPointerDown={handleCropPointerDown}
+                    onPointerMove={handleCropPointerMove}
+                    onPointerUp={handleCropPointerUp}
+                    onPointerCancel={handleCropPointerUp}
+                    className={`absolute border-2 border-emerald-400 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.3)] rounded-lg flex items-center justify-center transition-shadow touch-none select-none z-20 ${
+                      isDraggingCrop ? "cursor-grabbing ring-2 ring-emerald-300" : "cursor-grab"
+                    }`}
                   >
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/75 text-emerald-300 border border-emerald-500/40 pointer-events-none">
-                      512×512 Crop
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/80 text-emerald-300 border border-emerald-500/40 pointer-events-none shadow flex items-center gap-1">
+                      <span>512×512</span>
+                      <span className="text-[9px] text-zinc-400 font-normal">
+                        ({isDraggingCrop ? "Dragging" : "Drag hand to position"})
+                      </span>
                     </span>
                     {/* Crop guide crosshairs */}
                     <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
