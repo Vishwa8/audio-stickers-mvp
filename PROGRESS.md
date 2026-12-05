@@ -1,0 +1,34 @@
+# Progress Tracker: Admin Meme Studio & Dynamic Catalog
+
+- [x] **Phase 0: Git & Remote Setup**
+  - [x] Initialized Git repository
+  - [x] Created GitHub remote repo `Vishwa8/audio-stickers-mvp`
+  - [x] Pushed baseline commit to GitHub
+
+- [x] **Phase 1: Dynamic Data Storage & Sticker Schema**
+  - [x] Updated `types/sticker.ts` with `isPublic`, `createdAt`, `sourceType`
+  - [x] Implemented `lib/stickers-store.ts` for file-backed storage (`data/stickers-db.json`)
+  - [x] Seeded `stickers-db.json` from `data/catalog.json`
+  - [x] Created `GET /api/stickers` route supporting public & admin modes
+
+- [x] **Phase 2: Media Processing Pipeline (FFmpeg & yt-dlp)**
+  - [x] Created `lib/media-processor.ts` (temp file handling, ffmpeg 512x512 WebP + 48kHz Opus conversion, yt-dlp extraction)
+  - [x] Created `POST /api/admin/process` API endpoint supporting FormData and YouTube URLs
+  - [x] Created `DELETE` & `PATCH` `/api/admin/stickers/[id]` API endpoints
+
+- [x] **Phase 3: Admin Studio Interface (`/admin`)**
+  - [x] Source selection: Local File Upload & YouTube Link tabs
+  - [x] Video preview & interactive time trimmer (start time + duration 0.5s–10s)
+  - [x] Metadata form: Title, Category selector / custom category, Tags, Public toggle
+  - [x] Processing indicator & live test preview before finalizing
+  - [x] Admin sticker inventory list with toggle visibility and delete action
+
+- [x] **Phase 4: Connect Consumer Feed & Navigation**
+  - [x] Updated `/` feed to fetch stickers dynamically from `/api/stickers`
+  - [x] Added navigation button to Admin Studio in header
+  - [x] Verified category filtering and search with newly created stickers
+
+- [x] **Phase 5: Verification & Push**
+  - [x] Tested visibility toggle & API responses
+  - [x] Next.js 16 production build passed (`pnpm build`)
+  - [x] Pushed changes to GitHub `main` branch

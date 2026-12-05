@@ -1,0 +1,90 @@
+# Architecture & Implementation Plan: Admin Meme Studio & Dynamic Catalog
+
+## 1. Overview
+Extend WhatsApp Sound Stickers MVP with an in-browser Admin Studio (`/admin`) capable of:
+1. Ingesting media from either local device (video/gif/audio) or YouTube URL.
+2. Trimming time segment (start/end duration controls).
+3. 1:1 aspect ratio square cropping and resizing to WhatsApp standard (512x512).
+4. Generating twin assets via server-side `ffmpeg`:
+   - Animated 512x512 WebP (lossy compression optimized for < 500KB sticker limits).
+   - 48kHz Opus audio stream.
+5. Tagging, categorization, and visibility control (`isPublic` boolean).
+6. Storing records dynamically in JSON/SQLite storage so public items instantly populate the main consumer feed under their respective categories.
+
+---
+
+## 2. Technical Prerequisites
+- `ffmpeg` (already installed: v6.1.1)
+- `yt-dlp` (already installed: v2026.08.19)
+- Local directory paths:
+  - Temp workspace: `/tmp/opencode/stickers-processing/`
+  - Output files: `public/stickers/`
+  - Dynamic store: `data/stickers-db.json`
+
+---
+
+## 3. Core Modules & Endpoints
+
+### A. Dynamic Storage & API Layer
+- **File**: `lib/stickers-store.ts`
+  - Loads initial seed from `data/catalog.json`.
+  - Persists new stickers to `data/stickers-db.json`.
+  - CRUD operations: `getStickers({ publicOnly: boolean })`, `addSticker(item)`, `deleteSticker(id)`.
+- **API Endpoints**:
+  - `GET /api/stickers`: Returns stickers list. By default filters `isPublic !== false` for public feed; parameter `all=true` for admin view.
+  - `POST /api/admin/process`: Handles file or YouTube URL extraction, trimming, converting to 512x512 WebP + 48kHz Opus, saving files, and registering in DB.
+  - `DELETE /api/admin/stickers/[id]`: Removes sticker files and database record.
+
+### B. YouTube & Media Processing Engine
+- **Endpoint**: `/api/admin/process`
+  - Inputs:
+    - Mode: `"upload"` (FormData with video/gif/audio file) or `"youtube"` (URL string).
+    - `startTime`: seconds (e.g. `12.5`).
+    - `duration`: seconds (e.g. `3.0`, capped at 10.0s).
+    - `crop`: 1:1 center crop coordinates or fit padding.
+    - Metadata: `title`, `category`, `tags`, `isPublic`.
+  - Processing Pipeline:
+    1. If YouTube: `yt-dlp -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best" --download-sections "*${start}-${end}" -o "/tmp/.../source.mp4" [url]`
+    2. Convert video to 512x512 Animated WebP:
+       `ffmpeg -ss {start} -t {duration} -i {source} -vf "scale=512:512:force_original_aspect_ratio=increase,crop=512:512,fps=15" -c:v libwebp -lossless 0 -compression_level 4 -q:v 60 -loop 0 {dest_webp}`
+    3. Extract audio to 48kHz Opus:
+       `ffmpeg -ss {start} -t {duration} -i {source} -vn -c:a libopus -b:a 48k -ar 48000 -ac 2 {dest_opus}`
+    4. Register record in `stickers-db.json` and respond with generated preview.
+
+### C. Admin Studio UI (`/admin`)
+- **Header**: Navigation bar, quick switch to home feed, system tools status (`ffmpeg` & `yt-dlp` indicator).
+- **Source Picker**:
+  - Tab 1: **Upload Media** (drag-and-drop video/mp4/gif/mov/webm).
+  - Tab 2: **YouTube Link** (URL input with instant preview fetch).
+- **Trimmer & Timing Controls**:
+  - Interactive HTML5 video player.
+  - Start time scrubber & duration slider (1s to 10s max for WhatsApp audio stickers).
+  - "Test Play Trimmed Segment" button to verify before rendering.
+- **Sticker Metadata Form**:
+  - Title / Punchline name.
+  - Category dropdown (Vadivelu, Goundamani, Akurana Force, Pop Viral, Reactions, or + Add Custom).
+  - Tags input.
+  - "Public Feed Visible" toggle switch.
+- **Render & Save Action**:
+  - Progress bar / status spinner during `ffmpeg` processing.
+  - Success preview with synchronized audio/visualizer test.
+- **Admin Inventory Grid**:
+  - List of all generated stickers with visibility badge (`Public` / `Hidden`), play test, and delete button.
+
+### D. Consumer Feed Update (`/`)
+- Upgrade `app/page.tsx` from static JSON import to SWR/fetch querying `/api/stickers`.
+- Real-time cache refresh when returning from `/admin`.
+- Dynamic categories list derived from all active public stickers.
+
+---
+
+## 4. Verification & Testing Steps
+1. Test `/api/admin/process` with a local sample video/gif file.
+2. Test `/api/admin/process` with a real YouTube URL.
+3. Verify output files in `public/stickers/`:
+   - WebP exists, dimensions 512x512, loops smoothly.
+   - Opus file exists, plays 48kHz stereo.
+4. Verify dynamic listing:
+   - Setting `isPublic: true` displays item in public feed `/` under selected category.
+   - Setting `isPublic: false` hides item from public feed `/`, still visible in `/admin`.
+5. Run `pnpm build` to ensure all Next.js routes and TypeScript typings pass.

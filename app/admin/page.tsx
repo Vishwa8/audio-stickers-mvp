@@ -1,0 +1,636 @@
+"use client";
+
+import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Upload,
+  Video,
+  Play,
+  Pause,
+  Scissors,
+  Check,
+  Trash2,
+  Eye,
+  EyeOff,
+  Sparkles,
+  Loader2,
+  RefreshCw,
+  Sliders,
+  Film,
+} from "lucide-react";
+import { StickerItem } from "@/types/sticker";
+
+const PRESET_CATEGORIES = [
+  "Vadivelu",
+  "Goundamani",
+  "Akurana Force",
+  "Pop Viral",
+  "Reactions",
+  "Anime / Gaming",
+  "Punchlines",
+];
+
+export default function AdminPage() {
+  const [sourceMode, setSourceMode] = useState<"upload" | "youtube">("upload");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+
+  // Time Trimmer
+  const [startTime, setStartTime] = useState(0);
+  const [duration, setDuration] = useState(3.0);
+  const [videoDuration, setVideoDuration] = useState(10);
+  const [isPlayingSegment, setIsPlayingSegment] = useState(false);
+
+  // Metadata
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("Vadivelu");
+  const [customCategory, setCustomCategory] = useState("");
+  const [tags, setTags] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
+
+  // Status
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingStatus, setProcessingStatus] = useState("");
+  const [createdSticker, setCreatedSticker] = useState<StickerItem | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Inventory
+  const [stickersList, setStickersList] = useState<StickerItem[]>([]);
+  const [loadingInventory, setLoadingInventory] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Load Inventory
+  const fetchInventory = async () => {
+    try {
+      setLoadingInventory(true);
+      const res = await fetch("/api/stickers?all=true");
+      const data = await res.json();
+      if (data.stickers) {
+        setStickersList(data.stickers);
+      }
+    } catch (err) {
+      console.error("Failed loading inventory:", err);
+    } finally {
+      setLoadingInventory(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchInventory();
+  }, []);
+
+  // Handle local file selection
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0];
+    if (selected) {
+      setFile(selected);
+      const url = URL.createObjectURL(selected);
+      setPreviewSrc(url);
+      setStartTime(0);
+      setIsPlayingSegment(false);
+      if (!title) {
+        setTitle(selected.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "));
+      }
+    }
+  };
+
+  // Video metadata loaded
+  const handleLoadedMetadata = () => {
+    if (videoRef.current) {
+      const dur = videoRef.current.duration;
+      if (!isNaN(dur) && isFinite(dur)) {
+        setVideoDuration(Math.min(dur, 600)); // cap at 10m
+      }
+    }
+  };
+
+  // Test play segment
+  const handleTestSegment = () => {
+    if (!videoRef.current) return;
+    videoRef.current.currentTime = startTime;
+    videoRef.current.play();
+    setIsPlayingSegment(true);
+
+    const checkTime = () => {
+      if (!videoRef.current) return;
+      if (videoRef.current.currentTime >= startTime + duration) {
+        videoRef.current.pause();
+        setIsPlayingSegment(false);
+        videoRef.current.currentTime = startTime;
+      } else if (!videoRef.current.paused) {
+        requestAnimationFrame(checkTime);
+      }
+    };
+    requestAnimationFrame(checkTime);
+  };
+
+  const handleStopSegment = () => {
+    if (videoRef.current) {
+      videoRef.current.pause();
+      setIsPlayingSegment(false);
+    }
+  };
+
+  // Process & create sticker
+  const handleCreateSticker = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setCreatedSticker(null);
+
+    const finalCategory = customCategory.trim() ? customCategory.trim() : category;
+
+    if (!title.trim()) {
+      setErrorMsg("Please enter a title for the sticker");
+      return;
+    }
+
+    if (sourceMode === "upload" && !file) {
+      setErrorMsg("Please choose a video/audio file");
+      return;
+    }
+
+    if (sourceMode === "youtube" && !youtubeUrl.trim()) {
+      setErrorMsg("Please enter a YouTube video URL");
+      return;
+    }
+
+    try {
+      setIsProcessing(true);
+      setProcessingStatus(
+        sourceMode === "youtube"
+          ? "Downloading YouTube section & processing via FFmpeg..."
+          : "Encoding 512x512 WebP & 48kHz Opus via FFmpeg..."
+      );
+
+      const formData = new FormData();
+      formData.append("title", title.trim());
+      formData.append("category", finalCategory);
+      formData.append("tags", tags);
+      formData.append("isPublic", String(isPublic));
+      formData.append("startTime", String(startTime));
+      formData.append("duration", String(duration));
+
+      if (sourceMode === "upload" && file) {
+        formData.append("file", file);
+      } else if (sourceMode === "youtube") {
+        formData.append("youtubeUrl", youtubeUrl.trim());
+      }
+
+      const res = await fetch("/api/admin/process", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed creating sticker");
+      }
+
+      setCreatedSticker(data.sticker);
+      // Reset form partially
+      setTitle("");
+      setTags("");
+      fetchInventory();
+    } catch (err) {
+      console.error("Creation error:", err);
+      setErrorMsg((err as Error).message);
+    } finally {
+      setIsProcessing(false);
+      setProcessingStatus("");
+    }
+  };
+
+  // Toggle Visibility
+  const toggleVisibility = async (id: string, currentPublic: boolean) => {
+    try {
+      const res = await fetch(`/api/admin/stickers/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPublic: !currentPublic }),
+      });
+      if (res.ok) {
+        setStickersList((prev) =>
+          prev.map((s) => (s.id === id ? { ...s, isPublic: !currentPublic } : s))
+        );
+      }
+    } catch (err) {
+      console.error("Visibility toggle failed:", err);
+    }
+  };
+
+  // Delete Sticker
+  const handleDeleteSticker = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this sticker?")) return;
+    try {
+      const res = await fetch(`/api/admin/stickers/${id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setStickersList((prev) => prev.filter((s) => s.id !== id));
+      }
+    } catch (err) {
+      console.error("Delete failed:", err);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#090d16] text-zinc-100 flex flex-col items-center pb-24 px-4 sm:px-6">
+      {/* Top Navbar */}
+      <header className="w-full max-w-4xl py-4 flex items-center justify-between border-b border-zinc-800">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <div>
+            <h1 className="text-lg font-bold text-white flex items-center gap-2">
+              Meme Creation Studio
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                Admin
+              </span>
+            </h1>
+            <p className="text-xs text-zinc-400">
+              Cut from Local Video or YouTube • 512x512 WebP + 48kHz Opus
+            </p>
+          </div>
+        </div>
+
+        <button
+          onClick={fetchInventory}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition"
+        >
+          <RefreshCw size={13} className={loadingInventory ? "animate-spin" : ""} />
+          <span>Refresh</span>
+        </button>
+      </header>
+
+      {/* Main Form Container */}
+      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+        {/* Creator Panel (7 cols) */}
+        <div className="lg:col-span-7 flex flex-col gap-5 bg-zinc-900/70 border border-zinc-800/80 p-5 rounded-2xl backdrop-blur-md">
+          {/* Source Tabs */}
+          <div className="grid grid-cols-2 p-1 bg-zinc-950/80 rounded-xl border border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setSourceMode("upload")}
+              className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition ${
+                sourceMode === "upload"
+                  ? "bg-zinc-800 text-white shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Upload size={14} />
+              <span>Local Device File</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceMode("youtube")}
+              className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition ${
+                sourceMode === "youtube"
+                  ? "bg-zinc-800 text-emerald-400 shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Video size={14} />
+              <span>YouTube Video</span>
+            </button>
+          </div>
+
+          <form onSubmit={handleCreateSticker} className="flex flex-col gap-4">
+            {/* Input Selection Mode */}
+            {sourceMode === "upload" ? (
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium text-zinc-300">
+                  Select Video or Animated Media
+                </label>
+                <div className="border-2 border-dashed border-zinc-800 hover:border-zinc-700 rounded-xl p-4 flex flex-col items-center justify-center gap-2 bg-zinc-950/40 text-center cursor-pointer relative transition">
+                  <input
+                    type="file"
+                    accept="video/*,image/gif"
+                    onChange={handleFileChange}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                  <Film size={28} className="text-zinc-500" />
+                  <p className="text-xs text-zinc-300 font-medium">
+                    {file ? file.name : "Click or drag & drop video file"}
+                  </p>
+                  <p className="text-[11px] text-zinc-500">MP4, WebM, MOV, GIF supported</p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
+                  <Video size={14} className="text-red-400" />
+                  <span>YouTube URL</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                  value={youtubeUrl}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            )}
+
+            {/* Video Player & Time Trimmer for Local Uploads */}
+            {sourceMode === "upload" && previewSrc && (
+              <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+                <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-black flex items-center justify-center">
+                  <video
+                    ref={videoRef}
+                    src={previewSrc}
+                    onLoadedMetadata={handleLoadedMetadata}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+
+                {/* Scrubber Controls */}
+                <div className="flex flex-col gap-2.5 pt-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-zinc-400 font-medium flex items-center gap-1.5">
+                      <Scissors size={13} className="text-emerald-400" />
+                      Start Time:{" "}
+                      <span className="text-white font-mono">{startTime.toFixed(1)}s</span>
+                    </span>
+                    <span className="text-zinc-400 font-medium flex items-center gap-1.5">
+                      <Sliders size={13} className="text-emerald-400" />
+                      Duration:{" "}
+                      <span className="text-white font-mono">{duration.toFixed(1)}s</span>
+                    </span>
+                  </div>
+
+                  {/* Start time slider */}
+                  <input
+                    type="range"
+                    min="0"
+                    max={Math.max(0, videoDuration - duration)}
+                    step="0.1"
+                    value={startTime}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setStartTime(val);
+                      if (videoRef.current) videoRef.current.currentTime = val;
+                    }}
+                    className="w-full accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
+                  />
+
+                  {/* Duration slider */}
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] text-zinc-500">Duration (0.5s - 10s):</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="10.0"
+                      step="0.5"
+                      value={duration}
+                      onChange={(e) => setDuration(parseFloat(e.target.value))}
+                      className="flex-1 accent-emerald-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Test play button */}
+                  <button
+                    type="button"
+                    onClick={isPlayingSegment ? handleStopSegment : handleTestSegment}
+                    className="mt-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-emerald-400 transition"
+                  >
+                    {isPlayingSegment ? <Pause size={14} /> : <Play size={14} />}
+                    <span>{isPlayingSegment ? "Stop Segment" : "Preview Segment"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Trimmer inputs for YouTube mode */}
+            {sourceMode === "youtube" && (
+              <div className="grid grid-cols-2 gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] text-zinc-400 font-medium">Start Time (sec)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={startTime}
+                    onChange={(e) => setStartTime(parseFloat(e.target.value) || 0)}
+                    placeholder="e.g. 14.5"
+                    className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] text-zinc-400 font-medium">Duration (max 10s)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    max="10"
+                    value={duration}
+                    onChange={(e) => setDuration(parseFloat(e.target.value) || 3)}
+                    placeholder="e.g. 3.0"
+                    className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Metadata Section */}
+            <div className="flex flex-col gap-3 pt-2 border-t border-zinc-800/80">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-zinc-300">
+                  Dialogue / Sticker Title <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Vadivelu - Aahaaan!"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {/* Category */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-medium text-zinc-300">Category</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500"
+                  >
+                    {PRESET_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                    <option value="">+ Custom Category</option>
+                  </select>
+                </div>
+
+                {!category && (
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-zinc-300">New Category Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Santhanam Comedy"
+                      value={customCategory}
+                      onChange={(e) => setCustomCategory(e.target.value)}
+                      className="w-full px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-medium text-zinc-300">Tags (comma separated)</label>
+                  <input
+                    type="text"
+                    placeholder="vadivelu, punch, scream, meme"
+                    value={tags}
+                    onChange={(e) => setTags(e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Public Visibility Toggle */}
+              <div className="flex items-center justify-between p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+                <div className="flex flex-col">
+                  <span className="text-xs font-semibold text-zinc-200">
+                    Publish to Public Feed
+                  </span>
+                  <span className="text-[11px] text-zinc-500">
+                    If enabled, appears immediately on the consumer home page
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPublic(!isPublic)}
+                  className={`w-11 h-6 rounded-full transition-colors flex items-center p-1 ${
+                    isPublic ? "bg-emerald-500 justify-end" : "bg-zinc-700 justify-start"
+                  }`}
+                >
+                  <div className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                </button>
+              </div>
+            </div>
+
+            {/* Error banner */}
+            {errorMsg && (
+              <div className="p-3 bg-red-950/50 border border-red-800/60 rounded-xl text-xs text-red-300">
+                {errorMsg}
+              </div>
+            )}
+
+            {/* Submit button */}
+            <button
+              type="submit"
+              disabled={isProcessing}
+              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition"
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  <span>{processingStatus}</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles size={16} />
+                  <span>Generate & Save Sticker</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Success banner with output preview */}
+          {createdSticker && (
+            <div className="p-4 bg-emerald-950/40 border border-emerald-800/80 rounded-xl flex items-center gap-4">
+              <img
+                src={createdSticker.webpUrl}
+                alt={createdSticker.title}
+                className="w-16 h-16 object-contain rounded-lg bg-black/50 p-1 border border-emerald-500/30"
+              />
+              <div className="flex flex-col flex-1 overflow-hidden">
+                <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold">
+                  <Check size={14} />
+                  <span>Created Successfully!</span>
+                </div>
+                <span className="font-semibold text-sm truncate text-white">
+                  {createdSticker.title}
+                </span>
+                <span className="text-[11px] text-zinc-400">
+                  {createdSticker.category} • {createdSticker.webpKb}KB WebP •{" "}
+                  {createdSticker.isPublic ? "Public Feed" : "Hidden"}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sticker Inventory / Manager (5 cols) */}
+        <div className="lg:col-span-5 flex flex-col gap-3 bg-zinc-900/70 border border-zinc-800/80 p-5 rounded-2xl backdrop-blur-md">
+          <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+            <div>
+              <h2 className="text-sm font-bold text-white">Sticker Inventory</h2>
+              <p className="text-[11px] text-zinc-400">{stickersList.length} total stickers</p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 max-h-[700px] overflow-y-auto pr-1">
+            {stickersList.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between p-2.5 bg-zinc-950/60 border border-zinc-800/80 rounded-xl gap-3 hover:border-zinc-700/80 transition"
+              >
+                <img
+                  src={item.webpUrl}
+                  alt={item.title}
+                  className="w-12 h-12 rounded-lg object-contain bg-black/40 p-1 shrink-0"
+                  loading="lazy"
+                />
+
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className="text-xs font-semibold text-zinc-200 truncate">
+                    {item.title}
+                  </span>
+                  <div className="flex items-center gap-2 text-[10px] text-zinc-500">
+                    <span className="text-emerald-400/90">{item.category}</span>
+                    <span>•</span>
+                    <span>{item.webpKb}KB</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {/* Public Toggle */}
+                  <button
+                    onClick={() => toggleVisibility(item.id, item.isPublic !== false)}
+                    title={item.isPublic !== false ? "Hide from public" : "Make public"}
+                    className={`p-1.5 rounded-lg border transition ${
+                      item.isPublic !== false
+                        ? "bg-emerald-950/40 border-emerald-800/60 text-emerald-400"
+                        : "bg-zinc-800/40 border-zinc-700 text-zinc-500"
+                    }`}
+                  >
+                    {item.isPublic !== false ? <Eye size={13} /> : <EyeOff size={13} />}
+                  </button>
+
+                  {/* Delete Button */}
+                  <button
+                    onClick={() => handleDeleteSticker(item.id)}
+                    title="Delete sticker"
+                    className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-500 hover:text-red-400 hover:border-red-900/60 transition"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

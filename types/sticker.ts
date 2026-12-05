@@ -7,4 +7,7 @@ export interface StickerItem {
   webpKb: number;
   opusKb: number;
   tags: string[];
+  isPublic?: boolean;
+  createdAt?: string;
+  sourceType?: "preset" | "upload" | "youtube";
 }
