@@ -395,28 +395,33 @@ export default function AdminPage() {
     handleFetchCollections();
   };
 
-  // Load YouTube URL into Video Player
+  // Load YouTube URL into Video Player (Inspects metadata & stream without heavy download)
   const handleLoadYoutube = async () => {
     if (!youtubeUrl.trim()) return;
     try {
       setIsLoadingYoutube(true);
       setErrorMsg(null);
-      setProcessingStatus("Fetching YouTube stream...");
+      setProcessingStatus("Inspecting YouTube video...");
 
-      const res = await fetch("/api/admin/youtube/load", {
+      const res = await fetch("/api/admin/youtube/inspect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: youtubeUrl.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load YouTube video");
+      if (!res.ok) throw new Error(data.error || "Failed to inspect YouTube video");
 
-      setPreviewSrc(data.previewUrl);
+      if (data.streamUrl) {
+        setPreviewSrc(data.streamUrl);
+      }
+      if (data.duration) {
+        setVideoDuration(data.duration);
+      }
       if (data.title && !title) {
         setTitle(data.title);
       }
       setStartTime(0);
-      setEndTime(3.0);
+      setEndTime(Math.min(3.0, data.duration || 3.0));
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -425,38 +430,21 @@ export default function AdminPage() {
     }
   };
 
-  // Pick a video from Instagram Saved Library into Player
+  // Pick a video from Instagram Saved Library into Player (Instant without full pre-download)
   const handleSelectSavedPost = async (post: { shortcode: string; title: string; videoUrl?: string }) => {
-    try {
-      setSelectedInstaShortcode(post.shortcode);
-      setErrorMsg(null);
-      setProcessingStatus("Loading reel into studio...");
-      setIsProcessing(true);
+    setSelectedInstaShortcode(post.shortcode);
+    setErrorMsg(null);
 
-      const res = await fetch("/api/admin/instagram/download", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shortcode: post.shortcode, username: instaUsername }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to download post video");
+    // Use direct web video preview from post
+    const videoSrc = post.videoUrl || `/stickers/vadivelu_status.webp`;
+    setPreviewSrc(videoSrc);
 
-      setSelectedInstaFilePath(data.filePath);
-      const videoSrc = data.previewUrl || post.videoUrl || data.filePath;
-      setPreviewSrc(videoSrc);
-
-      if (!title) {
-        setTitle(post.title.replace(/\.\.\.$/, ""));
-      }
-      setStartTime(0);
-      setEndTime(3.0);
-      setShowInstaModal(false);
-    } catch (err) {
-      setErrorMsg((err as Error).message);
-    } finally {
-      setIsProcessing(false);
-      setProcessingStatus("");
+    if (!title) {
+      setTitle(post.title.replace(/\.\.\.$/, ""));
     }
+    setStartTime(0);
+    setEndTime(3.0);
+    setShowInstaModal(false);
   };
 
   // Process & create sticker
@@ -510,8 +498,12 @@ export default function AdminPage() {
         formData.append("file", file);
       } else if (sourceMode === "youtube") {
         formData.append("youtubeUrl", youtubeUrl.trim());
-      } else if (sourceMode === "instagram" && selectedInstaFilePath) {
-        formData.append("instagramFilePath", selectedInstaFilePath);
+      } else if (sourceMode === "instagram") {
+        formData.append("instagramShortcode", selectedInstaShortcode || "sample");
+        formData.append("instagramUsername", instaUsername);
+        if (selectedInstaFilePath) {
+          formData.append("instagramFilePath", selectedInstaFilePath);
+        }
       }
 
       const res = await fetch("/api/admin/process", {

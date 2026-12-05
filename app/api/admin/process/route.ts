@@ -19,6 +19,8 @@ export async function POST(request: NextRequest) {
     const duration = Math.min(10, Math.max(0.5, parseFloat((formData.get("duration") as string) || "3")));
     const youtubeUrl = (formData.get("youtubeUrl") as string)?.trim();
     const instagramFilePath = (formData.get("instagramFilePath") as string)?.trim();
+    const instagramShortcode = (formData.get("instagramShortcode") as string)?.trim();
+    const instagramUsername = (formData.get("instagramUsername") as string)?.trim() || "keerthuvishwa";
     const file = formData.get("file") as File | null;
     const cropJson = formData.get("crop") as string | null;
     let crop: { x: number; y: number; size: number } | undefined;
@@ -32,6 +34,12 @@ export async function POST(request: NextRequest) {
 
     const id = `sticker_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     let sourceFilePath: string | undefined = instagramFilePath;
+
+    // If Instagram reel selected without pre-downloaded file, download slice now
+    if (!sourceFilePath && instagramShortcode) {
+      const { downloadInstagramVideo } = await import("@/lib/instagram-service");
+      sourceFilePath = await downloadInstagramVideo(instagramShortcode, instagramUsername);
+    }
 
     // Handle uploaded file if present
     if (file && file.size > 0) {
