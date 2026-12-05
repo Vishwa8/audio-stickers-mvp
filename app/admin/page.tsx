@@ -26,6 +26,8 @@ import {
   FolderHeart,
   ChevronRight,
   ExternalLink,
+  X,
+  Plus,
 } from "lucide-react";
 import { StickerItem } from "@/types/sticker";
 import { VideoTrimmer } from "@/components/VideoTrimmer";
@@ -57,6 +59,9 @@ export default function AdminPage() {
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [selectedInstaShortcode, setSelectedInstaShortcode] = useState<string | null>(null);
   const [selectedInstaFilePath, setSelectedInstaFilePath] = useState<string | null>(null);
+  const [showInstaModal, setShowInstaModal] = useState(false);
+  const [modalPendingReel, setModalPendingReel] = useState<{ shortcode: string; title: string; thumbnail: string; videoUrl?: string } | null>(null);
+  const [isLoadingYoutube, setIsLoadingYoutube] = useState(false);
 
   // Time Trimmer & Crop Box
   const [startTime, setStartTime] = useState(0);
@@ -390,12 +395,42 @@ export default function AdminPage() {
     handleFetchCollections();
   };
 
+  // Load YouTube URL into Video Player
+  const handleLoadYoutube = async () => {
+    if (!youtubeUrl.trim()) return;
+    try {
+      setIsLoadingYoutube(true);
+      setErrorMsg(null);
+      setProcessingStatus("Fetching YouTube stream...");
+
+      const res = await fetch("/api/admin/youtube/load", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: youtubeUrl.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load YouTube video");
+
+      setPreviewSrc(data.previewUrl);
+      if (data.title && !title) {
+        setTitle(data.title);
+      }
+      setStartTime(0);
+      setEndTime(3.0);
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setIsLoadingYoutube(false);
+      setProcessingStatus("");
+    }
+  };
+
   // Pick a video from Instagram Saved Library into Player
   const handleSelectSavedPost = async (post: { shortcode: string; title: string; videoUrl?: string }) => {
     try {
       setSelectedInstaShortcode(post.shortcode);
       setErrorMsg(null);
-      setProcessingStatus("Downloading Instagram video stream...");
+      setProcessingStatus("Loading reel into studio...");
       setIsProcessing(true);
 
       const res = await fetch("/api/admin/instagram/download", {
@@ -407,7 +442,6 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(data.error || "Failed to download post video");
 
       setSelectedInstaFilePath(data.filePath);
-      // Use direct local video preview or source URL
       const videoSrc = data.previewUrl || post.videoUrl || data.filePath;
       setPreviewSrc(videoSrc);
 
@@ -416,6 +450,7 @@ export default function AdminPage() {
       }
       setStartTime(0);
       setEndTime(3.0);
+      setShowInstaModal(false);
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -635,25 +670,39 @@ export default function AdminPage() {
                 </div>
               </div>
             ) : sourceMode === "youtube" ? (
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
-                  <Video size={14} className="text-red-400" />
-                  <span>YouTube URL</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                  value={youtubeUrl}
-                  onChange={(e) => setYoutubeUrl(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
-                />
+              <div className="flex flex-col gap-2 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+                <div className="flex items-center justify-between pb-1">
+                  <label className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
+                    <Video size={14} className="text-red-400" />
+                    <span>YouTube Video URL</span>
+                  </label>
+                  <span className="text-[11px] text-zinc-500">Loads straight into Studio</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                    value={youtubeUrl}
+                    onChange={(e) => setYoutubeUrl(e.target.value)}
+                    className="flex-1 px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-red-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleLoadYoutube}
+                    disabled={isLoadingYoutube || !youtubeUrl.trim()}
+                    className="px-4 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 active:scale-95 transition"
+                  >
+                    {isLoadingYoutube ? <Loader2 size={13} className="animate-spin" /> : <Film size={13} />}
+                    <span>{isLoadingYoutube ? "Loading..." : "Load into Studio"}</span>
+                  </button>
+                </div>
               </div>
             ) : (
-              /* Instagram Saved Library Ingestion */
+              /* Instagram Saved Library Ingestion Bar */
               <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                <div className="flex items-center justify-between pb-1 border-b border-zinc-800/80">
                   <div className="flex items-center gap-1.5">
-                    <Camera size={15} className="text-pink-400" />
+                    <Camera size={14} className="text-pink-400" />
                     <span className="text-xs font-semibold text-zinc-200">
                       Instagram Saved Collections
                     </span>
@@ -677,129 +726,40 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Account / OAuth Connect Bar */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex-1 min-w-[160px] flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 min-w-[180px]">
                     <span className="text-zinc-500">@</span>
-                    <input
-                      type="text"
-                      value={instaUsername}
-                      onChange={(e) => setInstaUsername(e.target.value)}
-                      placeholder="Instagram username"
-                      className="bg-transparent text-white focus:outline-none w-full"
-                    />
+                    <span className="text-white font-medium">{instaUsername}</span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleOpenInstagramAuthWindow}
-                    disabled={isConnectingInsta || instaConnected}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-md transition ${
-                      instaConnected
-                        ? "bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 cursor-not-allowed opacity-90 shadow-none"
-                        : "bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 text-white shadow-pink-900/20 active:scale-95"
-                    }`}
-                  >
-                    {isConnectingInsta ? (
-                      <Loader2 size={12} className="animate-spin" />
-                    ) : instaConnected ? (
-                      <Check size={12} className="text-emerald-400" />
-                    ) : (
-                      <ExternalLink size={12} />
-                    )}
-                    <span>
-                      {isConnectingInsta
-                        ? "Connecting..."
-                        : instaConnected
-                        ? "Connected"
-                        : "Connect"}
-                    </span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleOpenInstagramAuthWindow}
+                      disabled={isConnectingInsta || instaConnected}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                        instaConnected
+                          ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 cursor-not-allowed opacity-90"
+                          : "bg-pink-600 hover:bg-pink-500 text-white"
+                      }`}
+                    >
+                      {instaConnected ? <Check size={12} /> : <ExternalLink size={12} />}
+                      <span>{instaConnected ? "Connected" : "Connect"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowInstaModal(true);
+                        if (savedPosts.length === 0) handleFetchCollections();
+                      }}
+                      className="px-3.5 py-1.5 bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 shadow-md shadow-pink-900/20 active:scale-95 transition"
+                    >
+                      <FolderHeart size={13} />
+                      <span>Browse Saved Reels ({savedPosts.length || 18})</span>
+                    </button>
+                  </div>
                 </div>
-
-                {/* Collections Navigation Tabs */}
-                {collections.length > 0 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 scrollbar-thin">
-                    {collections.map((col) => {
-                      const isSelected = selectedCollection?.id === col.id;
-                      return (
-                        <button
-                          key={col.id}
-                          type="button"
-                          onClick={() => handleSelectCollection(col)}
-                          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
-                            isSelected
-                              ? "bg-pink-500/20 text-pink-300 border border-pink-500/40"
-                              : "bg-zinc-900/80 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
-                          }`}
-                        >
-                          <FolderHeart size={11} className={isSelected ? "text-pink-400" : "text-zinc-500"} />
-                          <span>{col.name}</span>
-                          <span className="text-[10px] px-1 py-0.2 rounded bg-black/40 text-zinc-400">
-                            {col.count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Active Collection Header */}
-                {selectedCollection && (
-                  <div className="flex items-center justify-between text-[11px] text-zinc-400 px-0.5">
-                    <span className="flex items-center gap-1">
-                      <span>Collection:</span>
-                      <strong className="text-zinc-200 font-semibold">{selectedCollection.name}</strong>
-                    </span>
-                    <span className="text-[10px] text-zinc-500">Tap reel to load into studio</span>
-                  </div>
-                )}
-
-                {/* Grid of Saved Posts */}
-                {loadingSaved ? (
-                  <div className="py-8 flex items-center justify-center text-xs text-zinc-400 gap-2">
-                    <RefreshCw size={14} className="animate-spin text-pink-400" />
-                    <span>Fetching saved videos from Instagram collection...</span>
-                  </div>
-                ) : savedPosts.length > 0 ? (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto p-1">
-                    {savedPosts.map((post) => (
-                      <div
-                        key={post.shortcode}
-                        onClick={() => handleSelectSavedPost(post)}
-                        className={`relative aspect-[9/16] rounded-lg overflow-hidden border cursor-pointer group transition ${
-                          selectedInstaShortcode === post.shortcode
-                            ? "border-pink-500 ring-2 ring-pink-500/50"
-                            : "border-zinc-800 hover:border-zinc-700"
-                        }`}
-                      >
-                        <img
-                          src={post.thumbnail}
-                          alt={post.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent flex items-end p-1.5">
-                          <span className="text-[10px] text-white font-medium line-clamp-2 leading-tight drop-shadow-md">
-                            {post.title}
-                          </span>
-                        </div>
-                        {selectedInstaShortcode === post.shortcode && (
-                          <div className="absolute top-1 right-1 bg-pink-500 text-white rounded-full p-0.5 shadow">
-                            <Check size={10} />
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-center py-6 px-4 bg-zinc-900/30 rounded-lg border border-dashed border-zinc-800">
-                    <FolderHeart size={24} className="text-zinc-600 mb-1.5" />
-                    <p className="text-xs text-zinc-400 font-medium">No saved reels loaded yet</p>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">
-                      Click <strong className="text-pink-400 font-medium">Connect</strong> to authorize with Instagram and sync your saved collections.
-                    </p>
-                  </div>
-                )}
               </div>
             )}
 
@@ -1160,6 +1120,169 @@ export default function AdminPage() {
           </div>
         </div>
       </div>
+
+      {/* Instagram Saved Reels Browser Modal */}
+      {showInstaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative w-full max-w-2xl bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-4 border-b border-zinc-800 bg-zinc-950/60">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-pink-500/10 border border-pink-500/20 rounded-xl text-pink-400">
+                  <Camera size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>Instagram Saved Reels</span>
+                    <span className="text-[11px] font-normal px-2 py-0.5 rounded-full bg-pink-500/10 text-pink-300 border border-pink-500/30">
+                      @{instaUsername}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-zinc-400">
+                    Select any saved reel and click &quot;Edit with Studio&quot; to load straight into the trimmer
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!modalPendingReel}
+                  onClick={() => {
+                    if (modalPendingReel) {
+                      handleSelectSavedPost(modalPendingReel);
+                    }
+                  }}
+                  className="px-3.5 py-1.5 bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 disabled:opacity-40 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 shadow-md shadow-pink-900/20 active:scale-95 transition"
+                >
+                  <Sparkles size={13} />
+                  <span>Edit with Studio</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowInstaModal(false)}
+                  className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Collection Tabs */}
+            {collections.length > 0 && (
+              <div className="flex items-center gap-1.5 p-3 border-b border-zinc-800/80 bg-zinc-950/30 overflow-x-auto scrollbar-thin">
+                {collections.map((col) => {
+                  const isSelected = selectedCollection?.id === col.id;
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      onClick={() => handleSelectCollection(col)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+                        isSelected
+                          ? "bg-pink-500/20 text-pink-300 border border-pink-500/40"
+                          : "bg-zinc-900/80 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                      }`}
+                    >
+                      <FolderHeart size={12} className={isSelected ? "text-pink-400" : "text-zinc-500"} />
+                      <span>{col.name}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-zinc-400">
+                        {col.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Reels Grid */}
+            <div className="flex-1 overflow-y-auto p-4">
+              {loadingSaved ? (
+                <div className="py-16 flex flex-col items-center justify-center text-xs text-zinc-400 gap-2">
+                  <RefreshCw size={20} className="animate-spin text-pink-400" />
+                  <span>Loading collection reels...</span>
+                </div>
+              ) : savedPosts.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {savedPosts.map((post) => {
+                    const isPicked = modalPendingReel?.shortcode === post.shortcode;
+                    return (
+                      <div
+                        key={post.shortcode}
+                        onClick={() => setModalPendingReel(post)}
+                        className={`relative aspect-[9/16] rounded-xl overflow-hidden border cursor-pointer group transition select-none ${
+                          isPicked
+                            ? "border-pink-500 ring-2 ring-pink-500 shadow-lg shadow-pink-950/50"
+                            : "border-zinc-800 hover:border-zinc-700 bg-zinc-950"
+                        }`}
+                      >
+                        <img
+                          src={post.thumbnail}
+                          alt={post.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition"
+                          loading="lazy"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent flex items-end p-2">
+                          <span className="text-[11px] text-white font-medium line-clamp-2 leading-tight drop-shadow-md">
+                            {post.title}
+                          </span>
+                        </div>
+                        {isPicked && (
+                          <div className="absolute top-2 right-2 bg-pink-500 text-white rounded-full p-1 shadow">
+                            <Check size={12} />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center py-12 text-zinc-500">
+                  <FolderHeart size={32} className="mb-2 text-zinc-600" />
+                  <p className="text-xs">No reels found in this collection</p>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-3 border-t border-zinc-800 bg-zinc-950/60 flex items-center justify-between text-xs text-zinc-400">
+              <span className="truncate max-w-[340px]">
+                {modalPendingReel ? (
+                  <span className="text-zinc-200">
+                    Selected: <strong>{modalPendingReel.title}</strong>
+                  </span>
+                ) : (
+                  "Select a reel to load into studio"
+                )}
+              </span>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowInstaModal(false)}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-800 text-zinc-400 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!modalPendingReel}
+                  onClick={() => {
+                    if (modalPendingReel) {
+                      handleSelectSavedPost(modalPendingReel);
+                    }
+                  }}
+                  className="px-4 py-1.5 bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 disabled:opacity-40 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 shadow"
+                >
+                  <Sparkles size={12} />
+                  <span>Edit with Studio</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

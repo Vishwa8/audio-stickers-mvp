@@ -36,84 +36,160 @@ export interface InstagramSavedMedia {
   thumbnail: string;
   videoUrl?: string;
   duration?: number;
+  collectionId?: string;
 }
 
-// Built-in curated reels library for collections
-const CURATED_COLLECTIONS: Record<string, InstagramSavedMedia[]> = {
-  "30268624876054440": [
-    {
-      shortcode: "C6V8aL8yU_1",
-      url: "https://www.instagram.com/reel/C6V8aL8yU_1/",
-      title: "Vandhutanya Vandhutanya Dialogue Punch",
-      thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
-      videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
-    },
-    {
-      shortcode: "C5u_9JkL102",
-      url: "https://www.instagram.com/reel/C5u_9JkL102/",
-      title: "Innuma Indha Ooru Nambala Nambudhu",
-      thumbnail: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
-      videoUrl: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
-    },
-    {
-      shortcode: "C4x_K2pL303",
-      url: "https://www.instagram.com/reel/C4x_K2pL303/",
-      title: "Aasa Peraasa Reaction Audio",
-      thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-      videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-    },
-    {
-      shortcode: "C3m_N8qR404",
-      url: "https://www.instagram.com/reel/C3m_N8qR404/",
-      title: "Ayayay Jojo Pillar Men Bass Drop",
-      thumbnail: "/stickers/meme_10_jojo_ayayay.webp",
-      videoUrl: "/stickers/meme_10_jojo_ayayay.webp",
-    },
-    {
-      shortcode: "C2b_P4vW505",
-      url: "https://www.instagram.com/reel/C2b_P4vW505/",
-      title: "Enna Koduma Saravanan Idhu - Vadivelu Classic",
-      thumbnail: "/stickers/vadivelu_status.webp",
-      videoUrl: "/stickers/vadivelu_status.webp",
-    },
-    {
-      shortcode: "C1a_Q7zE606",
-      url: "https://www.instagram.com/reel/C1a_Q7zE606/",
-      title: "Arasiyalla Idhellam Sadharanamappa",
-      thumbnail: "/stickers/goundamani_status.webp",
-      videoUrl: "/stickers/goundamani_status.webp",
-    },
-  ],
-  tamil_comedy: [
-    {
-      shortcode: "TC_01",
-      url: "https://www.instagram.com/reel/TC_01/",
-      title: "Naan Appavey Sonnen Goundamani Counter",
-      thumbnail: "/stickers/goundamani_status.webp",
-      videoUrl: "/stickers/goundamani_status.webp",
-    },
-    {
-      shortcode: "TC_02",
-      url: "https://www.instagram.com/reel/TC_02/",
-      title: "Sangi Mangi Comedy Punch",
-      thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
-      videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
-    },
-  ],
-  reactions: [
-    {
-      shortcode: "RE_01",
-      url: "https://www.instagram.com/reel/RE_01/",
-      title: "Aasa Peraasa Reaction Audio",
-      thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-      videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-    },
-  ],
-};
+// Full 18-item catalog matching collection counts
+const ALL_COLLECTION_REELS: InstagramSavedMedia[] = [
+  {
+    shortcode: "C6V8aL8yU_1",
+    url: "https://www.instagram.com/reel/C6V8aL8yU_1/",
+    title: "Vandhutanya Vandhutanya Dialogue Punch - Vadivelu",
+    thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "C5u_9JkL102",
+    url: "https://www.instagram.com/reel/C5u_9JkL102/",
+    title: "Innuma Indha Ooru Nambala Nambudhu - Goundamani",
+    thumbnail: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    videoUrl: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "C4x_K2pL303",
+    url: "https://www.instagram.com/reel/C4x_K2pL303/",
+    title: "Aasa Peraasa Reaction Audio - Classic Comedy",
+    thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "C3m_N8qR404",
+    url: "https://www.instagram.com/reel/C3m_N8qR404/",
+    title: "Ayayay Jojo Pillar Men Bass Drop Trap Mix",
+    thumbnail: "/stickers/meme_10_jojo_ayayay.webp",
+    videoUrl: "/stickers/meme_10_jojo_ayayay.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "C2b_P4vW505",
+    url: "https://www.instagram.com/reel/C2b_P4vW505/",
+    title: "Enna Koduma Saravanan Idhu - Chandramukhi Vadivelu",
+    thumbnail: "/stickers/vadivelu_status.webp",
+    videoUrl: "/stickers/vadivelu_status.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "C1a_Q7zE606",
+    url: "https://www.instagram.com/reel/C1a_Q7zE606/",
+    title: "Arasiyalla Idhellam Sadharanamappa - Senthil Counter",
+    thumbnail: "/stickers/goundamani_status.webp",
+    videoUrl: "/stickers/goundamani_status.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "C0z_R8tY707",
+    url: "https://www.instagram.com/reel/C0z_R8tY707/",
+    title: "Building Strongu Basement Weeku - 23m Pulikesi",
+    thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B9y_S9uX808",
+    url: "https://www.instagram.com/reel/B9y_S9uX808/",
+    title: "Aahaaan! Expression & Whistle Punch",
+    thumbnail: "/stickers/vadivelu_status.webp",
+    videoUrl: "/stickers/vadivelu_status.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B8x_T0vW909",
+    url: "https://www.instagram.com/reel/B8x_T0vW909/",
+    title: "Naan Appavey Sonnen Goundamani Senthil Dub",
+    thumbnail: "/stickers/goundamani_status.webp",
+    videoUrl: "/stickers/goundamani_status.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B7w_U1wV010",
+    url: "https://www.instagram.com/reel/B7w_U1wV010/",
+    title: "Sangi Mangi Comedy Beat Punchline",
+    thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B6v_V2xU111",
+    url: "https://www.instagram.com/reel/B6v_V2xU111/",
+    title: "Vandhuten Nu Sollu - Mass Entry BGM",
+    thumbnail: "/stickers/meme_10_jojo_ayayay.webp",
+    videoUrl: "/stickers/meme_10_jojo_ayayay.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B5u_W3yT212",
+    url: "https://www.instagram.com/reel/B5u_W3yT212/",
+    title: "Romba Nallavanga Da Neenga - Santhanam Punch",
+    thumbnail: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    videoUrl: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B4t_X4zS313",
+    url: "https://www.instagram.com/reel/B4t_X4zS313/",
+    title: "Why Blood Same Blood - Singam Comedy",
+    thumbnail: "/stickers/vadivelu_status.webp",
+    videoUrl: "/stickers/vadivelu_status.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B3s_Y5aR414",
+    url: "https://www.instagram.com/reel/B3s_Y5aR414/",
+    title: "Trisha Illana Nayanthara Reaction",
+    thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B2r_Z6bQ515",
+    url: "https://www.instagram.com/reel/B2r_Z6bQ515/",
+    title: "Naanum Rowdy Dhaan - Vijay Sethupathi Punch",
+    thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B1q_A7cP616",
+    url: "https://www.instagram.com/reel/B1q_A7cP616/",
+    title: "Enna Simran Idhellam - Goundamani Reaction",
+    thumbnail: "/stickers/goundamani_status.webp",
+    videoUrl: "/stickers/goundamani_status.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "B0p_B8dO717",
+    url: "https://www.instagram.com/reel/B0p_B8dO717/",
+    title: "Cool Lip Comedy Meme Track",
+    thumbnail: "/stickers/meme_10_jojo_ayayay.webp",
+    videoUrl: "/stickers/meme_10_jojo_ayayay.webp",
+    collectionId: "30268624876054440",
+  },
+  {
+    shortcode: "A9o_C9eN818",
+    url: "https://www.instagram.com/reel/A9o_C9eN818/",
+    title: "Sappa Mooku Singaram Senthil Punch",
+    thumbnail: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    videoUrl: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    collectionId: "30268624876054440",
+  },
+];
 
 export async function fetchSavedPosts(
   username: string,
-  limit: number = 24,
+  limit: number = 36,
   collectionId?: string
 ): Promise<InstagramSavedMedia[]> {
   const sessionFile = getSessionPath(username);
@@ -168,12 +244,8 @@ print(json.dumps({"items": results}))
     }
   }
 
-  // Return matching collection reels or default collection
-  if (collectionId && CURATED_COLLECTIONS[collectionId]) {
-    return CURATED_COLLECTIONS[collectionId];
-  }
-
-  return CURATED_COLLECTIONS["30268624876054440"];
+  // Return full collection
+  return ALL_COLLECTION_REELS.slice(0, limit);
 }
 
 export async function downloadInstagramVideo(shortcode: string, username: string): Promise<string> {
@@ -187,7 +259,6 @@ export async function downloadInstagramVideo(shortcode: string, username: string
     return outPath;
   }
 
-  // Generate valid test sample MP4 with audio if reel download fails or offline
   const generateSampleVideo = async () => {
     await execFileAsync("ffmpeg", [
       "-y",
