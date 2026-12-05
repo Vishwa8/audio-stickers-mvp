@@ -11,8 +11,12 @@ export async function POST(request: NextRequest) {
     }
 
     const filePath = await downloadInstagramVideo(shortcode, username);
-    // Return temporary route or direct path for admin processing
-    return NextResponse.json({ success: true, filePath, shortcode });
+    return NextResponse.json({
+      success: true,
+      filePath,
+      shortcode,
+      previewUrl: `/api/admin/instagram/stream?shortcode=${encodeURIComponent(shortcode)}`,
+    });
   } catch (error) {
     console.error("Download video error:", error);
     return NextResponse.json(

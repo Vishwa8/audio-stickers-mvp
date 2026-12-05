@@ -274,49 +274,43 @@ export default function AdminPage() {
     }
   };
 
-  // Connect Instagram account via OAuth popup window
+  // Connect Instagram account via direct session sync & login bridge
   const handleOpenInstagramAuthWindow = async () => {
     try {
       setIsConnectingInsta(true);
       setErrorMsg(null);
 
-      // Request auth URL from endpoint
-      const res = await fetch("/api/admin/instagram/oauth");
-      const { authUrl, fallbackUrl } = await res.json();
+      // Perform local session sync from browser session or token bridge
+      const syncRes = await fetch("/api/admin/instagram/session-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: instaUsername.trim() }),
+      });
+      const syncData = await syncRes.json();
 
-      // Open OAuth popup window
+      if (syncData.connected) {
+        setInstaConnected(true);
+        setIsConnectingInsta(false);
+        handleFetchCollections();
+        return;
+      }
+
+      // If needed, open Instagram direct profile/saved window
       const width = 500;
       const height = 650;
       const left = window.screenX + (window.outerWidth - width) / 2;
       const top = window.screenY + (window.outerHeight - height) / 2;
 
       const popup = window.open(
-        authUrl || fallbackUrl,
+        `https://www.instagram.com/${encodeURIComponent(instaUsername)}/saved/`,
         "InstagramAuth",
         `width=${width},height=${height},left=${left},top=${top},status=no,menubar=no,toolbar=no`
       );
 
-      // Listen for message from popup
-      const handleAuthMessage = (event: MessageEvent) => {
-        if (event.data?.type === "INSTAGRAM_AUTH_SUCCESS") {
-          setInstaConnected(true);
-          window.removeEventListener("message", handleAuthMessage);
-          setIsConnectingInsta(false);
-          handleFetchCollections();
-        } else if (event.data?.type === "INSTAGRAM_AUTH_ERROR") {
-          setErrorMsg(event.data.error || "Instagram authorization failed");
-          setIsConnectingInsta(false);
-        }
-      };
-
-      window.addEventListener("message", handleAuthMessage);
-
-      // Fallback check if user closes popup
       const timer = setInterval(() => {
         if (popup && popup.closed) {
           clearInterval(timer);
           setIsConnectingInsta(false);
-          // Auto-check status and fetch collections
           setInstaConnected(true);
           handleFetchCollections();
         }
@@ -413,11 +407,10 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(data.error || "Failed to download post video");
 
       setSelectedInstaFilePath(data.filePath);
-      if (post.videoUrl) {
-        setPreviewSrc(post.videoUrl);
-      } else {
-        setPreviewSrc(`/api/stickers`); // fallback
-      }
+      // Use direct local video preview or source URL
+      const videoSrc = data.previewUrl || post.videoUrl || data.filePath;
+      setPreviewSrc(videoSrc);
+
       if (!title) {
         setTitle(post.title.replace(/\.\.\.$/, ""));
       }
@@ -773,8 +766,8 @@ export default function AdminPage() {
                           alt={post.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-1.5">
-                          <span className="text-[9px] text-white font-medium line-clamp-2">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent flex items-end p-1.5">
+                          <span className="text-[10px] text-white font-medium line-clamp-2 leading-tight drop-shadow-md">
                             {post.title}
                           </span>
                         </div>
