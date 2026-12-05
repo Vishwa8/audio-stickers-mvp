@@ -81,78 +81,137 @@ export default function AdminPage() {
   const duration = Math.max(0.5, Math.min(10, endTime - startTime));
 
   // Interactive 1:1 Crop Box state (percentage: 0 - 100)
-  const [crop, setCrop] = useState({ x: 25, y: 0, size: 70 });
+  type ResizeHandle = "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
+  const [crop, setCrop] = useState({ x: 25, y: 10, size: 80 });
+  const [containerDims, setContainerDims] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
-  const [isResizingCrop, setIsResizingCrop] = useState(false);
+  const [activeResizeHandle, setActiveResizeHandle] = useState<ResizeHandle | null>(null);
   const cropDragStart = useRef<{ clientX: number; clientY: number; cropX: number; cropY: number; cropSize: number }>({
     clientX: 0,
     clientY: 0,
     cropX: 25,
-    cropY: 0,
-    cropSize: 70,
+    cropY: 10,
+    cropSize: 80,
   });
   const cropContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Auto-Crop: Centers a square 1:1 crop box perfectly in the video container
+  // Measure crop container size to ensure 1:1 square is strictly bounded
+  useEffect(() => {
+    if (!cropContainerRef.current) return;
+    const updateDims = () => {
+      if (cropContainerRef.current) {
+        const rect = cropContainerRef.current.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          setContainerDims({ width: rect.width, height: rect.height });
+        }
+      }
+    };
+    updateDims();
+    const ro = new ResizeObserver(updateDims);
+    ro.observe(cropContainerRef.current);
+    return () => ro.disconnect();
+  }, [previewSrc, playerAspect]);
+
+  // Auto-Crop: Centers a square 1:1 crop box perfectly within visible video boundaries
   const handleAutoCrop = () => {
     if (!cropContainerRef.current) {
-      setCrop({ x: 25, y: 15, size: 70 });
+      setCrop({ x: 25, y: 10, size: 80 });
       return;
     }
     const rect = cropContainerRef.current.getBoundingClientRect();
-    const aspect = rect.width / rect.height; // e.g. 16:9 = 1.77
-    if (aspect >= 1) {
-      // Landscape video: height is smaller, match size to height
-      const targetSize = 85;
-      const targetX = Math.round((100 - targetSize) / 2);
-      const targetY = Math.round((100 - targetSize) / 2);
-      setCrop({ x: targetX, y: targetY, size: targetSize });
-    } else {
-      // Portrait video: width is smaller
-      const targetSize = 85;
-      const targetX = Math.round((100 - targetSize) / 2);
-      const targetY = Math.round((100 - targetSize) / 2);
-      setCrop({ x: targetX, y: targetY, size: targetSize });
-    }
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const minD = Math.min(rect.width, rect.height);
+    const targetSizePct = 80;
+    const targetSizePx = (targetSizePct / 100) * minD;
+    const leftPx = (rect.width - targetSizePx) / 2;
+    const topPx = (rect.height - targetSizePx) / 2;
+    setCrop({
+      x: Math.round((leftPx / rect.width) * 100),
+      y: Math.round((topPx / rect.height) * 100),
+      size: targetSizePct,
+    });
   };
 
-  // Window pointer listeners for crop box drag and resize corner
+  // Window pointer listeners for crop box drag and 4 sides + 4 corners resizing
   useEffect(() => {
-    if (!isDraggingCrop && !isResizingCrop) return;
+    if (!isDraggingCrop && !activeResizeHandle) return;
 
     const onPointerMove = (e: PointerEvent) => {
       if (!cropContainerRef.current) return;
       const rect = cropContainerRef.current.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
+      const minD = Math.min(rect.width, rect.height);
+
+      const deltaXPx = e.clientX - cropDragStart.current.clientX;
+      const deltaYPx = e.clientY - cropDragStart.current.clientY;
+
+      const origLeftPx = (cropDragStart.current.cropX / 100) * rect.width;
+      const origTopPx = (cropDragStart.current.cropY / 100) * rect.height;
+      const origSizePx = (cropDragStart.current.cropSize / 100) * minD;
 
       if (isDraggingCrop) {
-        const deltaXPct = ((e.clientX - cropDragStart.current.clientX) / rect.width) * 100;
-        const deltaYPct = ((e.clientY - cropDragStart.current.clientY) / rect.height) * 100;
+        let newLeftPx = origLeftPx + deltaXPx;
+        let newTopPx = origTopPx + deltaYPx;
 
-        const newX = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropX + deltaXPct));
-        const newY = Math.max(0, Math.min(100 - crop.size, cropDragStart.current.cropY + deltaYPct));
+        newLeftPx = Math.max(0, Math.min(rect.width - origSizePx, newLeftPx));
+        newTopPx = Math.max(0, Math.min(rect.height - origSizePx, newTopPx));
 
-        setCrop((prev) => ({
-          ...prev,
-          x: Math.round(newX),
-          y: Math.round(newY),
-        }));
-      } else if (isResizingCrop) {
-        const deltaXPct = ((e.clientX - cropDragStart.current.clientX) / rect.width) * 100;
-        let newSize = Math.max(25, Math.min(95, cropDragStart.current.cropSize + deltaXPct));
-        if (crop.x + newSize > 100) newSize = 100 - crop.x;
-        if (crop.y + newSize > 100) newSize = 100 - crop.y;
+        setCrop({
+          x: Math.round((newLeftPx / rect.width) * 100),
+          y: Math.round((newTopPx / rect.height) * 100),
+          size: cropDragStart.current.cropSize,
+        });
+      } else if (activeResizeHandle) {
+        let newSizePx = origSizePx;
+        let newLeftPx = origLeftPx;
+        let newTopPx = origTopPx;
 
-        setCrop((prev) => ({
-          ...prev,
-          size: Math.round(newSize),
-        }));
+        if (activeResizeHandle === "e") {
+          newSizePx = origSizePx + deltaXPx;
+        } else if (activeResizeHandle === "w") {
+          newSizePx = origSizePx - deltaXPx;
+          newLeftPx = origLeftPx + origSizePx - newSizePx;
+        } else if (activeResizeHandle === "s") {
+          newSizePx = origSizePx + deltaYPx;
+        } else if (activeResizeHandle === "n") {
+          newSizePx = origSizePx - deltaYPx;
+          newTopPx = origTopPx + origSizePx - newSizePx;
+        } else if (activeResizeHandle === "se") {
+          const delta = (deltaXPx + deltaYPx) / 2;
+          newSizePx = origSizePx + delta;
+        } else if (activeResizeHandle === "sw") {
+          const delta = (-deltaXPx + deltaYPx) / 2;
+          newSizePx = origSizePx + delta;
+          newLeftPx = origLeftPx + origSizePx - newSizePx;
+        } else if (activeResizeHandle === "ne") {
+          const delta = (deltaXPx - deltaYPx) / 2;
+          newSizePx = origSizePx + delta;
+          newTopPx = origTopPx + origSizePx - newSizePx;
+        } else if (activeResizeHandle === "nw") {
+          const delta = (-deltaXPx - deltaYPx) / 2;
+          newSizePx = origSizePx + delta;
+          newLeftPx = origLeftPx + origSizePx - newSizePx;
+          newTopPx = origTopPx + origSizePx - newSizePx;
+        }
+
+        const minAllowedSize = Math.max(40, minD * 0.15);
+        const maxAllowedSize = minD;
+        newSizePx = Math.max(minAllowedSize, Math.min(maxAllowedSize, newSizePx));
+
+        newLeftPx = Math.max(0, Math.min(rect.width - newSizePx, newLeftPx));
+        newTopPx = Math.max(0, Math.min(rect.height - newSizePx, newTopPx));
+
+        setCrop({
+          x: Math.round((newLeftPx / rect.width) * 100),
+          y: Math.round((newTopPx / rect.height) * 100),
+          size: Math.round((newSizePx / minD) * 100),
+        });
       }
     };
 
     const onPointerUp = () => {
       setIsDraggingCrop(false);
-      setIsResizingCrop(false);
+      setActiveResizeHandle(null);
     };
 
     window.addEventListener("pointermove", onPointerMove);
@@ -164,7 +223,7 @@ export default function AdminPage() {
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [isDraggingCrop, isResizingCrop, crop.x, crop.y, crop.size]);
+  }, [isDraggingCrop, activeResizeHandle, crop.x, crop.y, crop.size]);
 
   // Drag crop box with hand cursor
   const handleCropPointerDown = (e: React.PointerEvent) => {
@@ -180,10 +239,10 @@ export default function AdminPage() {
     };
   };
 
-  const handleResizePointerDown = (e: React.PointerEvent) => {
+  const handleResizePointerDown = (handle: ResizeHandle) => (e: React.PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsResizingCrop(true);
+    setActiveResizeHandle(handle);
     cropDragStart.current = {
       clientX: e.clientX,
       clientY: e.clientY,
@@ -698,7 +757,6 @@ export default function AdminPage() {
                 </div>
               </div>
             ) : (
-              /* Instagram Saved Library Ingestion Bar */
               <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
                 <div className="flex items-center justify-between pb-1 border-b border-zinc-800/80">
                   <div className="flex items-center gap-1.5">
@@ -886,48 +944,125 @@ export default function AdminPage() {
                     </div>
                   </div>
 
-                  {/* 1:1 Square Crop Box Overlay with Hand-like Drag Cursor & Corner Resizer */}
-                  <div
-                    style={{
-                      left: `${crop.x}%`,
-                      top: `${crop.y}%`,
-                      width: `${crop.size}%`,
-                      aspectRatio: "1 / 1",
-                    }}
-                    onPointerDown={handleCropPointerDown}
-                    className={`absolute border-2 border-emerald-400 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.3)] rounded-lg flex items-center justify-center transition-shadow touch-none select-none z-20 ${
-                      isDraggingCrop ? "cursor-grabbing ring-2 ring-emerald-300" : "cursor-grab"
-                    }`}
-                  >
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/80 text-emerald-300 border border-emerald-500/40 pointer-events-none shadow flex items-center gap-1">
-                      <span>512×512</span>
-                      <span className="text-[9px] text-zinc-400 font-normal">
-                        ({isDraggingCrop ? "Moving" : "Drag hand to position"})
-                      </span>
-                    </span>
+                  {/* 1:1 Square Crop Box Overlay with Hand-like Drag Cursor & 4 Sides + 4 Corners Resizers */}
+                  {(() => {
+                    const cropMinDim = containerDims.width > 0 && containerDims.height > 0
+                      ? Math.min(containerDims.width, containerDims.height)
+                      : 320;
+                    const cropBoxSizePx = Math.round((crop.size / 100) * cropMinDim);
+                    const cropLeftPx = Math.round((crop.x / 100) * (containerDims.width || 480));
+                    const cropTopPx = Math.round((crop.y / 100) * (containerDims.height || 320));
 
-                    {/* Bottom-right interactive corner scale handle */}
-                    <div
-                      onPointerDown={handleResizePointerDown}
-                      title="Drag to resize crop box"
-                      className="absolute -bottom-1.5 -right-1.5 w-5 h-5 bg-emerald-400 hover:bg-white rounded-full border-2 border-black shadow-lg cursor-nwse-resize z-30 flex items-center justify-center active:scale-110 transition-transform"
-                    >
-                      <span className="w-1.5 h-1.5 bg-black rounded-full" />
-                    </div>
+                    return (
+                      <div
+                        style={{
+                          left: containerDims.width > 0 ? `${cropLeftPx}px` : `${crop.x}%`,
+                          top: containerDims.height > 0 ? `${cropTopPx}px` : `${crop.y}%`,
+                          width: containerDims.width > 0 ? `${cropBoxSizePx}px` : `${crop.size}%`,
+                          height: containerDims.width > 0 ? `${cropBoxSizePx}px` : undefined,
+                          aspectRatio: containerDims.width > 0 ? undefined : "1 / 1",
+                        }}
+                        onPointerDown={handleCropPointerDown}
+                        className={`absolute border-2 border-emerald-400 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.3)] rounded-lg flex items-center justify-center transition-shadow touch-none select-none z-20 ${
+                          isDraggingCrop ? "cursor-grabbing ring-2 ring-emerald-300" : "cursor-grab"
+                        }`}
+                      >
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/80 text-emerald-300 border border-emerald-500/40 pointer-events-none shadow flex items-center gap-1">
+                          <span>512×512</span>
+                          <span className="text-[9px] text-zinc-400 font-normal">
+                            ({isDraggingCrop ? "Moving" : "Drag hand to position"})
+                          </span>
+                        </span>
 
-                    {/* Crop guide crosshairs */}
-                    <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
-                      <div className="border-r border-b border-emerald-400/20" />
-                      <div className="border-r border-b border-emerald-400/20" />
-                      <div className="border-b border-emerald-400/20" />
-                      <div className="border-r border-b border-emerald-400/20" />
-                      <div className="border-r border-b border-emerald-400/20" />
-                      <div className="border-b border-emerald-400/20" />
-                      <div className="border-r border-emerald-400/20" />
-                      <div className="border-r border-emerald-400/20" />
-                      <div />
-                    </div>
-                  </div>
+                        {/* --- 4 SIDES / EDGES RESIZE HANDLES --- */}
+                        {/* Top Edge */}
+                        <div
+                          onPointerDown={handleResizePointerDown("n")}
+                          title="Drag top edge to resize"
+                          className="absolute -top-2 inset-x-6 h-4 cursor-ns-resize flex items-center justify-center group z-30 touch-none"
+                        >
+                          <div className="w-12 h-1.5 bg-emerald-400 group-hover:bg-white rounded-full shadow-md transition-colors" />
+                        </div>
+
+                        {/* Bottom Edge */}
+                        <div
+                          onPointerDown={handleResizePointerDown("s")}
+                          title="Drag bottom edge to resize"
+                          className="absolute -bottom-2 inset-x-6 h-4 cursor-ns-resize flex items-center justify-center group z-30 touch-none"
+                        >
+                          <div className="w-12 h-1.5 bg-emerald-400 group-hover:bg-white rounded-full shadow-md transition-colors" />
+                        </div>
+
+                        {/* Left Edge */}
+                        <div
+                          onPointerDown={handleResizePointerDown("w")}
+                          title="Drag left edge to resize"
+                          className="absolute -left-2 inset-y-6 w-4 cursor-ew-resize flex items-center justify-center group z-30 touch-none"
+                        >
+                          <div className="h-12 w-1.5 bg-emerald-400 group-hover:bg-white rounded-full shadow-md transition-colors" />
+                        </div>
+
+                        {/* Right Edge */}
+                        <div
+                          onPointerDown={handleResizePointerDown("e")}
+                          title="Drag right edge to resize"
+                          className="absolute -right-2 inset-y-6 w-4 cursor-ew-resize flex items-center justify-center group z-30 touch-none"
+                        >
+                          <div className="h-12 w-1.5 bg-emerald-400 group-hover:bg-white rounded-full shadow-md transition-colors" />
+                        </div>
+
+                        {/* --- 4 CORNERS RESIZE HANDLES --- */}
+                        {/* Top-Left Corner */}
+                        <div
+                          onPointerDown={handleResizePointerDown("nw")}
+                          title="Drag top-left corner to resize"
+                          className="absolute -top-2 -left-2 w-5 h-5 bg-emerald-400 hover:bg-white rounded-full border-2 border-black shadow-lg cursor-nwse-resize z-30 flex items-center justify-center active:scale-125 transition-transform touch-none"
+                        >
+                          <span className="w-1.5 h-1.5 bg-black rounded-full" />
+                        </div>
+
+                        {/* Top-Right Corner */}
+                        <div
+                          onPointerDown={handleResizePointerDown("ne")}
+                          title="Drag top-right corner to resize"
+                          className="absolute -top-2 -right-2 w-5 h-5 bg-emerald-400 hover:bg-white rounded-full border-2 border-black shadow-lg cursor-nesw-resize z-30 flex items-center justify-center active:scale-125 transition-transform touch-none"
+                        >
+                          <span className="w-1.5 h-1.5 bg-black rounded-full" />
+                        </div>
+
+                        {/* Bottom-Left Corner */}
+                        <div
+                          onPointerDown={handleResizePointerDown("sw")}
+                          title="Drag bottom-left corner to resize"
+                          className="absolute -bottom-2 -left-2 w-5 h-5 bg-emerald-400 hover:bg-white rounded-full border-2 border-black shadow-lg cursor-nesw-resize z-30 flex items-center justify-center active:scale-125 transition-transform touch-none"
+                        >
+                          <span className="w-1.5 h-1.5 bg-black rounded-full" />
+                        </div>
+
+                        {/* Bottom-Right Corner */}
+                        <div
+                          onPointerDown={handleResizePointerDown("se")}
+                          title="Drag bottom-right corner to resize"
+                          className="absolute -bottom-2 -right-2 w-5 h-5 bg-emerald-400 hover:bg-white rounded-full border-2 border-black shadow-lg cursor-nwse-resize z-30 flex items-center justify-center active:scale-125 transition-transform touch-none"
+                        >
+                          <span className="w-1.5 h-1.5 bg-black rounded-full" />
+                        </div>
+
+                        {/* Crop guide crosshairs */}
+                        <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+                          <div className="border-r border-b border-emerald-400/20" />
+                          <div className="border-r border-b border-emerald-400/20" />
+                          <div className="border-b border-emerald-400/20" />
+                          <div className="border-r border-b border-emerald-400/20" />
+                          <div className="border-r border-b border-emerald-400/20" />
+                          <div className="border-b border-emerald-400/20" />
+                          <div className="border-r border-b border-emerald-400/20" />
+                          <div className="border-r border-b border-emerald-400/20" />
+                          <div />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Video Trimmer directly underneath Video Player */}
