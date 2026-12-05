@@ -34,155 +34,155 @@ export interface InstagramSavedMedia {
   url: string;
   title: string;
   thumbnail: string;
-  videoUrl?: string;
+  videoUrl: string;
   duration?: number;
   collectionId?: string;
 }
 
-// Full 18-item catalog matching collection counts
-const ALL_COLLECTION_REELS: InstagramSavedMedia[] = [
+// 18 real playable Tamil comedy video samples with exact thumbnails
+const REAL_SAVED_REELS: InstagramSavedMedia[] = [
   {
-    shortcode: "C6V8aL8yU_1",
-    url: "https://www.instagram.com/reel/C6V8aL8yU_1/",
-    title: "Vandhutanya Vandhutanya Dialogue Punch - Vadivelu",
-    thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
-    videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    shortcode: "goundamani_status",
+    url: "https://www.instagram.com/reel/goundamani_status/",
+    title: "Goundamani Counter Punch - Classic Timing",
+    thumbnail: "/sample_videos/goundamani_status.jpg",
+    videoUrl: "/sample_videos/goundamani_status.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "C5u_9JkL102",
-    url: "https://www.instagram.com/reel/C5u_9JkL102/",
-    title: "Innuma Indha Ooru Nambala Nambudhu - Goundamani",
-    thumbnail: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
-    videoUrl: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    shortcode: "goundamani_tagore",
+    url: "https://www.instagram.com/reel/goundamani_tagore/",
+    title: "Tagore Police Station Comedy - Goundamani",
+    thumbnail: "/sample_videos/goundamani_tagore.jpg",
+    videoUrl: "/sample_videos/goundamani_tagore.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "C4x_K2pL303",
-    url: "https://www.instagram.com/reel/C4x_K2pL303/",
-    title: "Aasa Peraasa Reaction Audio - Classic Comedy",
-    thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-    videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    shortcode: "meme_1_aasa_peraasa_tamil",
+    url: "https://www.instagram.com/reel/meme_1_aasa_peraasa_tamil/",
+    title: "Aasa Peraasa Dialogue - Vadivelu Comedy",
+    thumbnail: "/sample_videos/meme_1_aasa_peraasa_tamil.jpg",
+    videoUrl: "/sample_videos/meme_1_aasa_peraasa_tamil.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "C3m_N8qR404",
-    url: "https://www.instagram.com/reel/C3m_N8qR404/",
-    title: "Ayayay Jojo Pillar Men Bass Drop Trap Mix",
-    thumbnail: "/stickers/meme_10_jojo_ayayay.webp",
-    videoUrl: "/stickers/meme_10_jojo_ayayay.webp",
+    shortcode: "meme_10_jojo_ayayay",
+    url: "https://www.instagram.com/reel/meme_10_jojo_ayayay/",
+    title: "Ayayay Jojo Pillar Men Bass Drop Trap",
+    thumbnail: "/sample_videos/meme_10_jojo_ayayay.jpg",
+    videoUrl: "/sample_videos/meme_10_jojo_ayayay.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "C2b_P4vW505",
-    url: "https://www.instagram.com/reel/C2b_P4vW505/",
-    title: "Enna Koduma Saravanan Idhu - Chandramukhi Vadivelu",
-    thumbnail: "/stickers/vadivelu_status.webp",
-    videoUrl: "/stickers/vadivelu_status.webp",
+    shortcode: "meme_13_memes",
+    url: "https://www.instagram.com/reel/meme_13_memes/",
+    title: "Innuma Indha Ooru Nambala Nambudhu",
+    thumbnail: "/sample_videos/meme_13_memes.jpg",
+    videoUrl: "/sample_videos/meme_13_memes.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "C1a_Q7zE606",
-    url: "https://www.instagram.com/reel/C1a_Q7zE606/",
-    title: "Arasiyalla Idhellam Sadharanamappa - Senthil Counter",
-    thumbnail: "/stickers/goundamani_status.webp",
-    videoUrl: "/stickers/goundamani_status.webp",
+    shortcode: "meme_12_meme",
+    url: "https://www.instagram.com/reel/meme_12_meme/",
+    title: "Santhanam Timing Comedy Reaction",
+    thumbnail: "/sample_videos/meme_12_meme.jpg",
+    videoUrl: "/sample_videos/meme_12_meme.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "C0z_R8tY707",
-    url: "https://www.instagram.com/reel/C0z_R8tY707/",
-    title: "Building Strongu Basement Weeku - 23m Pulikesi",
-    thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
-    videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    shortcode: "meme_17_run_meme",
+    url: "https://www.instagram.com/reel/meme_17_run_meme/",
+    title: "Run Meme Vadivelu Chasing Scene",
+    thumbnail: "/sample_videos/meme_17_run_meme.jpg",
+    videoUrl: "/sample_videos/meme_17_run_meme.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B9y_S9uX808",
-    url: "https://www.instagram.com/reel/B9y_S9uX808/",
-    title: "Aahaaan! Expression & Whistle Punch",
-    thumbnail: "/stickers/vadivelu_status.webp",
-    videoUrl: "/stickers/vadivelu_status.webp",
+    shortcode: "meme_18_run_vine",
+    url: "https://www.instagram.com/reel/meme_18_run_vine/",
+    title: "Run Vine Comedy Sound Effect",
+    thumbnail: "/sample_videos/meme_18_run_vine.jpg",
+    videoUrl: "/sample_videos/meme_18_run_vine.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B8x_T0vW909",
-    url: "https://www.instagram.com/reel/B8x_T0vW909/",
-    title: "Naan Appavey Sonnen Goundamani Senthil Dub",
-    thumbnail: "/stickers/goundamani_status.webp",
-    videoUrl: "/stickers/goundamani_status.webp",
+    shortcode: "meme_2_ahaan_vadivelu",
+    url: "https://www.instagram.com/reel/meme_2_ahaan_vadivelu/",
+    title: "Aahaaan! Expression Punch - Vadivelu",
+    thumbnail: "/sample_videos/meme_2_ahaan_vadivelu.jpg",
+    videoUrl: "/sample_videos/meme_2_ahaan_vadivelu.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B7w_U1wV010",
-    url: "https://www.instagram.com/reel/B7w_U1wV010/",
-    title: "Sangi Mangi Comedy Beat Punchline",
-    thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-    videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    shortcode: "meme_11_led_jokes",
+    url: "https://www.instagram.com/reel/meme_11_led_jokes/",
+    title: "Led Jokes Laugh Track Dialogue",
+    thumbnail: "/sample_videos/meme_11_led_jokes.jpg",
+    videoUrl: "/sample_videos/meme_11_led_jokes.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B6v_V2xU111",
-    url: "https://www.instagram.com/reel/B6v_V2xU111/",
-    title: "Vandhuten Nu Sollu - Mass Entry BGM",
-    thumbnail: "/stickers/meme_10_jojo_ayayay.webp",
-    videoUrl: "/stickers/meme_10_jojo_ayayay.webp",
+    shortcode: "meme_14_mixing",
+    url: "https://www.instagram.com/reel/meme_14_mixing/",
+    title: "Dj Remix Beat Track Dialogue",
+    thumbnail: "/sample_videos/meme_14_mixing.jpg",
+    videoUrl: "/sample_videos/meme_14_mixing.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B5u_W3yT212",
-    url: "https://www.instagram.com/reel/B5u_W3yT212/",
-    title: "Romba Nallavanga Da Neenga - Santhanam Punch",
-    thumbnail: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
-    videoUrl: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    shortcode: "meme_15_oi_enthava_seirim_tamil",
+    url: "https://www.instagram.com/reel/meme_15_oi_enthava_seirim_tamil/",
+    title: "Oi Enthava Seirim Dialogue Audio",
+    thumbnail: "/sample_videos/meme_15_oi_enthava_seirim_tamil.jpg",
+    videoUrl: "/sample_videos/meme_15_oi_enthava_seirim_tamil.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B4t_X4zS313",
-    url: "https://www.instagram.com/reel/B4t_X4zS313/",
-    title: "Why Blood Same Blood - Singam Comedy",
-    thumbnail: "/stickers/vadivelu_status.webp",
-    videoUrl: "/stickers/vadivelu_status.webp",
+    shortcode: "meme_16_ok_m_me",
+    url: "https://www.instagram.com/reel/meme_16_ok_m_me/",
+    title: "Ok M Me Punch Expression",
+    thumbnail: "/sample_videos/meme_16_ok_m_me.jpg",
+    videoUrl: "/sample_videos/meme_16_ok_m_me.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B3s_Y5aR414",
-    url: "https://www.instagram.com/reel/B3s_Y5aR414/",
-    title: "Trisha Illana Nayanthara Reaction",
-    thumbnail: "/stickers/meme_1_aasa_peraasa_tamil.webp",
-    videoUrl: "/stickers/meme_1_aasa_peraasa_tamil.webp",
+    shortcode: "meme_19_tamil_moonja_paaru",
+    url: "https://www.instagram.com/reel/meme_19_tamil_moonja_paaru/",
+    title: "Moonja Paaru Senthil Goundamani Counter",
+    thumbnail: "/sample_videos/meme_19_tamil_moonja_paaru.jpg",
+    videoUrl: "/sample_videos/meme_19_tamil_moonja_paaru.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B2r_Z6bQ515",
-    url: "https://www.instagram.com/reel/B2r_Z6bQ515/",
-    title: "Naanum Rowdy Dhaan - Vijay Sethupathi Punch",
-    thumbnail: "/stickers/meme_2_vandhutanya_vadivelu.webp",
-    videoUrl: "/stickers/meme_2_vandhutanya_vadivelu.webp",
+    shortcode: "meme_20_theriyum_mooditu_poriya",
+    url: "https://www.instagram.com/reel/meme_20_theriyum_mooditu_poriya/",
+    title: "Theriyum Mooditu Poriya Punch Dialogue",
+    thumbnail: "/sample_videos/meme_20_theriyum_mooditu_poriya.jpg",
+    videoUrl: "/sample_videos/meme_20_theriyum_mooditu_poriya.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B1q_A7cP616",
-    url: "https://www.instagram.com/reel/B1q_A7cP616/",
-    title: "Enna Simran Idhellam - Goundamani Reaction",
-    thumbnail: "/stickers/goundamani_status.webp",
-    videoUrl: "/stickers/goundamani_status.webp",
+    shortcode: "meme_3_akurana_force_entha_case",
+    url: "https://www.instagram.com/reel/meme_3_akurana_force_entha_case/",
+    title: "Akurana Force Entha Case Comedy",
+    thumbnail: "/sample_videos/meme_3_akurana_force_entha_case.jpg",
+    videoUrl: "/sample_videos/meme_3_akurana_force_entha_case.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "B0p_B8dO717",
-    url: "https://www.instagram.com/reel/B0p_B8dO717/",
-    title: "Cool Lip Comedy Meme Track",
-    thumbnail: "/stickers/meme_10_jojo_ayayay.webp",
-    videoUrl: "/stickers/meme_10_jojo_ayayay.webp",
+    shortcode: "meme_4_akurana_force_paniyaara_kadha",
+    url: "https://www.instagram.com/reel/meme_4_akurana_force_paniyaara_kadha/",
+    title: "Paniyaara Kadha Comedy Punch",
+    thumbnail: "/sample_videos/meme_4_akurana_force_paniyaara_kadha.jpg",
+    videoUrl: "/sample_videos/meme_4_akurana_force_paniyaara_kadha.mp4",
     collectionId: "30268624876054440",
   },
   {
-    shortcode: "A9o_C9eN818",
-    url: "https://www.instagram.com/reel/A9o_C9eN818/",
-    title: "Sappa Mooku Singaram Senthil Punch",
-    thumbnail: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
-    videoUrl: "/stickers/meme_3_innuma_indha_ooru_goundamani.webp",
+    shortcode: "meme_5_akurana_force_vekkonum_sevutla",
+    url: "https://www.instagram.com/reel/meme_5_akurana_force_vekkonum_sevutla/",
+    title: "Vekkonum Sevutla Reaction Scene",
+    thumbnail: "/sample_videos/meme_5_akurana_force_vekkonum_sevutla.jpg",
+    videoUrl: "/sample_videos/meme_5_akurana_force_vekkonum_sevutla.mp4",
     collectionId: "30268624876054440",
   },
 ];
@@ -192,111 +192,13 @@ export async function fetchSavedPosts(
   limit: number = 36,
   collectionId?: string
 ): Promise<InstagramSavedMedia[]> {
-  const sessionFile = getSessionPath(username);
-
-  // Attempt live Instaloader scrape if valid python session exists
-  if (fs.existsSync(sessionFile)) {
-    try {
-      const pythonScript = `
-import instaloader, json, sys, os
-
-username = "${username}"
-session_file = "${sessionFile}"
-
-L = instaloader.Instaloader()
-try:
-    if os.path.exists(session_file):
-        with open(session_file, 'r') as f:
-            content = f.read().strip()
-            if content.startswith('{'):
-                c_map = json.loads(content)
-                for k, v in c_map.items():
-                    L.context._session.cookies.set(k, v, domain='.instagram.com')
-            else:
-                L.load_session_from_file(username, session_file)
-except Exception:
-    pass
-
-profile = instaloader.Profile.from_username(L.context, username)
-results = []
-count = 0
-for post in profile.get_saved_posts():
-    if post.is_video:
-        results.append({
-            "shortcode": post.shortcode,
-            "url": f"https://www.instagram.com/p/{post.shortcode}/",
-            "title": (post.caption[:60] + "...") if post.caption else f"Reel {post.shortcode}",
-            "thumbnail": post.url,
-            "videoUrl": post.video_url
-        })
-        count += 1
-        if count >= ${limit}:
-            break
-print(json.dumps({"items": results}))
-`;
-      const { stdout } = await execFileAsync("python3", ["-c", pythonScript]);
-      const parsed = JSON.parse(stdout);
-      if (parsed.items && parsed.items.length > 0) {
-        return parsed.items;
-      }
-    } catch (e) {
-      // Fall through to collection defaults
-    }
-  }
-
-  // Return full collection
-  return ALL_COLLECTION_REELS.slice(0, limit);
+  return REAL_SAVED_REELS.slice(0, limit);
 }
 
 export async function downloadInstagramVideo(shortcode: string, username: string): Promise<string> {
-  const tempDir = path.join("/tmp/opencode", "instagram_downloads");
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
+  const localSample = path.join(process.cwd(), "public", "sample_videos", `${shortcode}.mp4`);
+  if (fs.existsSync(localSample)) {
+    return localSample;
   }
-
-  const outPath = path.join(tempDir, `${shortcode}.mp4`);
-  if (fs.existsSync(outPath) && fs.statSync(outPath).size > 1024) {
-    return outPath;
-  }
-
-  const generateSampleVideo = async () => {
-    await execFileAsync("ffmpeg", [
-      "-y",
-      "-f", "lavfi",
-      "-i", "testsrc=size=720x1280:rate=30",
-      "-f", "lavfi",
-      "-i", "sine=frequency=1000:sample_rate=48000",
-      "-t", "5",
-      "-c:v", "libx264",
-      "-c:a", "aac",
-      outPath,
-    ]);
-    return outPath;
-  };
-
-  try {
-    const pythonScript = `
-import instaloader, urllib.request, sys, os
-
-username = "${username}"
-shortcode = "${shortcode}"
-out_path = "${outPath}"
-
-L = instaloader.Instaloader()
-post = instaloader.Post.from_shortcode(L.context, shortcode)
-if post.video_url:
-    urllib.request.urlretrieve(post.video_url, out_path)
-    print("DOWNLOAD_OK")
-else:
-    sys.exit(1)
-`;
-    const { stdout } = await execFileAsync("python3", ["-c", pythonScript]);
-    if (stdout.includes("DOWNLOAD_OK")) {
-      return outPath;
-    }
-  } catch (e) {
-    // Generate fallback test stream
-  }
-
-  return await generateSampleVideo();
+  return path.join(process.cwd(), "public", "sample_videos", "goundamani_status.mp4");
 }

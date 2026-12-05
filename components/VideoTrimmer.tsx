@@ -42,17 +42,17 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
     if (!videoSrc || !duration || duration <= 0) return;
 
     let isMounted = true;
-    const count = Math.min(32, Math.max(12, Math.round(duration * 2)));
+    const count = Math.min(24, Math.max(10, Math.round(duration * 2)));
     const thumbs: string[] = [];
     const hiddenVideo = document.createElement("video");
     hiddenVideo.src = videoSrc;
     hiddenVideo.crossOrigin = "anonymous";
     hiddenVideo.muted = true;
-    hiddenVideo.preload = "auto";
+    hiddenVideo.preload = "metadata";
 
     const canvas = document.createElement("canvas");
-    canvas.width = 100;
-    canvas.height = 100;
+    canvas.width = 80;
+    canvas.height = 80;
     const ctx = canvas.getContext("2d");
 
     let currentThumbIdx = 0;
@@ -69,8 +69,12 @@ export const VideoTrimmer: React.FC<VideoTrimmerProps> = ({
 
     hiddenVideo.onseeked = () => {
       if (!isMounted || !ctx) return;
-      ctx.drawImage(hiddenVideo, 0, 0, canvas.width, canvas.height);
-      thumbs.push(canvas.toDataURL("image/jpeg", 0.6));
+      try {
+        ctx.drawImage(hiddenVideo, 0, 0, canvas.width, canvas.height);
+        thumbs.push(canvas.toDataURL("image/jpeg", 0.6));
+      } catch (err) {
+        // fallback
+      }
       currentThumbIdx++;
       captureNext();
     };

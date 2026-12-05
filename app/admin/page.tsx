@@ -28,6 +28,11 @@ import {
   ExternalLink,
   X,
   Plus,
+  Volume2,
+  VolumeX,
+  Maximize2,
+  Smartphone,
+  Monitor,
 } from "lucide-react";
 import { StickerItem } from "@/types/sticker";
 import { VideoTrimmer } from "@/components/VideoTrimmer";
@@ -69,6 +74,9 @@ export default function AdminPage() {
   const [videoDuration, setVideoDuration] = useState(10);
   const [currentVideoTime, setCurrentVideoTime] = useState(0);
   const [isPlayingSegment, setIsPlayingSegment] = useState(false);
+  const [playerAspect, setPlayerAspect] = useState<"landscape" | "portrait">("landscape");
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
 
   const duration = Math.max(0.5, Math.min(10, endTime - startTime));
 
@@ -760,10 +768,46 @@ export default function AdminPage() {
               <div className="flex flex-col gap-3 p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
                 {/* Crop & Reset Toolbar directly above video */}
                 <div className="flex items-center justify-between text-xs px-0.5">
-                  <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
-                    <Crop size={14} className="text-emerald-400" />
-                    <span>Square Crop (512×512)</span>
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
+                      <Crop size={14} className="text-emerald-400" />
+                      <span>Square Crop (512×512)</span>
+                    </span>
+
+                    {/* YouTube Shorts / Landscape Aspect Ratio Toggle */}
+                    <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 ml-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlayerAspect("landscape");
+                          handleAutoCrop();
+                        }}
+                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium transition ${
+                          playerAspect === "landscape"
+                            ? "bg-zinc-800 text-white shadow-sm"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <Monitor size={11} />
+                        <span>16:9</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlayerAspect("portrait");
+                          handleAutoCrop();
+                        }}
+                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium transition ${
+                          playerAspect === "portrait"
+                            ? "bg-zinc-800 text-pink-400 shadow-sm"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <Smartphone size={11} />
+                        <span>Shorts 9:16</span>
+                      </button>
+                    </div>
+                  </div>
 
                   <button
                     type="button"
@@ -777,7 +821,9 @@ export default function AdminPage() {
 
                 <div
                   ref={cropContainerRef}
-                  className="relative aspect-video w-full rounded-lg overflow-hidden bg-black flex items-center justify-center select-none"
+                  className={`relative w-full rounded-xl overflow-hidden bg-black flex items-center justify-center select-none transition-all duration-300 ${
+                    playerAspect === "portrait" ? "aspect-[9/16] max-h-[520px] mx-auto max-w-[320px]" : "aspect-video"
+                  }`}
                 >
                   <video
                     ref={videoRef}
@@ -786,11 +832,59 @@ export default function AdminPage() {
                     onTimeUpdate={() => {
                       if (videoRef.current) setCurrentVideoTime(videoRef.current.currentTime);
                     }}
+                    onPlay={() => setIsVideoPlaying(true)}
+                    onPause={() => setIsVideoPlaying(false)}
                     className="w-full h-full object-contain pointer-events-none"
                   />
 
                   {/* Dark backdrop overlay outside crop */}
                   <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+
+                  {/* YouTube Player Control Bar Overlay (bottom) */}
+                  <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-2.5 flex items-center justify-between z-30 pointer-events-auto">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!videoRef.current) return;
+                          if (videoRef.current.paused) {
+                            videoRef.current.play();
+                          } else {
+                            videoRef.current.pause();
+                          }
+                        }}
+                        className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition active:scale-95"
+                      >
+                        {isVideoPlaying ? <Pause size={14} /> : <Play size={14} />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!videoRef.current) return;
+                          videoRef.current.muted = !videoRef.current.muted;
+                          setIsMuted(videoRef.current.muted);
+                        }}
+                        className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition"
+                      >
+                        {isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                      </button>
+
+                      <span className="text-[11px] text-zinc-300 font-mono ml-1">
+                        {currentVideoTime.toFixed(1)}s / {videoDuration.toFixed(1)}s
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPlayerAspect(playerAspect === "portrait" ? "landscape" : "portrait")}
+                        className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-zinc-200 transition"
+                      >
+                        {playerAspect === "portrait" ? "Switch 16:9" : "Switch Shorts"}
+                      </button>
+                    </div>
+                  </div>
 
                   {/* 1:1 Square Crop Box Overlay with Hand-like Drag Cursor & Corner Resizer */}
                   <div
